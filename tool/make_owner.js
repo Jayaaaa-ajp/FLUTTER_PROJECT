@@ -33,10 +33,13 @@ async function emulator(email) {
 }
 
 async function production(email) {
-  const admin = require('firebase-admin');
-  admin.initializeApp({ projectId: PROJECT });
-  const user = await admin.auth().getUserByEmail(email);
-  await admin.auth().setCustomUserClaims(user.uid, { ...(user.customClaims || {}), role: 'owner' });
+  // firebase-admin v12+ style (v14 removed admin.auth()).
+  const { initializeApp, applicationDefault } = require('firebase-admin/app');
+  const { getAuth } = require('firebase-admin/auth');
+  initializeApp({ credential: applicationDefault(), projectId: PROJECT });
+  const auth = getAuth();
+  const user = await auth.getUserByEmail(email);
+  await auth.setCustomUserClaims(user.uid, { ...(user.customClaims || {}), role: 'owner' });
   return user.uid;
 }
 

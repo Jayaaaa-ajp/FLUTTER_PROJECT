@@ -55,3 +55,12 @@ dataconnect/.dataconnect/
 .claude/
 .agents/
 skills-lock.json
+
+# Node tools (tool/*.js)
+node_modules/
+package.json
+package-lock.json
+
+# Never commit Firebase service-account keys
+*firebase-key*.json
+*-firebase-adminsdk-*.json

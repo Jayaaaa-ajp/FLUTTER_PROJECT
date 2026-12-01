@@ -5,7 +5,9 @@ schema:
   source: "./schema"
   datasource:
     postgresql:
-      database: "fdcdb"
+      # New database on the same Cloud SQL server. "fdcdb" holds an older,
+      # incompatible design (facility/reservation tables) and is left untouched.
+      database: "emberdb"
       cloudSql:
         instanceId: "emberapp-fdc"
 connectorDirs: ["./ember"]

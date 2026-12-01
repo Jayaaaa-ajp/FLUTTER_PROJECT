@@ -12,7 +12,20 @@
           "package_name": "com.ember.ember_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "433474746300-floqdgdbp58ivm4ljh44cs38l3no20s1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ember.ember_app",
+            "certificate_hash": "ad98ab6a12c5a6e2410ac6f8265709b7fe7e0b3c"
+          }
+        },
+        {
+          "client_id": "433474746300-9vppm0bjhnb3jnql7jm6tt1cnmq5dob8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAagHRqwbeOhCZl1cfdkDcd40NvS0UDA1c"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "433474746300-9vppm0bjhnb3jnql7jm6tt1cnmq5dob8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "433474746300-hfv0gnne5h38s2lnnfbbd2nnjqma4c3m.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.ember.emberApp"
+              }
+            }
+          ]
         }
       }
     }

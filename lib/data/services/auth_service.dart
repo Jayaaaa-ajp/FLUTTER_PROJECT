@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// Thin wrapper around Firebase Auth so view models never import Firebase
 /// directly, and errors come back as plain sentences.
@@ -18,13 +19,43 @@ class AuthService {
         await cred.user?.updateDisplayName(name.trim());
       });
 
-  Future<void> signInWithGoogle() =>
-      _guard(() => _auth.signInWithProvider(GoogleAuthProvider()));
+  /// Web client ID from google-services.json (client_type 3). Google returns
+  /// an ID token for this client, which Firebase Auth accepts.
+  static const _webClientId = '433474746300-9vppm0bjhnb3jnql7jm6tt1cnmq5dob8.apps.googleusercontent.com';
+  bool _googleReady = false;
+
+  /// Native Google account picker (no browser), so sign-in can't lose its
+  /// state when Android switches between the browser and the app.
+  Future<AuthCredential?> _googleCredential() async {
+    final g = GoogleSignIn.instance;
+    if (!_googleReady) {
+      await g.initialize(serverClientId: _webClientId);
+      _googleReady = true;
+    }
+    if (!g.supportsAuthenticate()) return null;
+    final account = await g.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null) throw AuthFailure('Google didn\'t return a sign-in token. Please try again.');
+    return GoogleAuthProvider.credential(idToken: idToken);
+  }
+
+  Future<void> signInWithGoogle() => _guard(() async {
+        final cred = await _googleCredential();
+        if (cred == null) {
+          await _auth.signInWithProvider(GoogleAuthProvider()); // platforms without a native picker
+        } else {
+          await _auth.signInWithCredential(cred);
+        }
+      });
 
   Future<void> sendPasswordReset(String email) =>
       _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _auth.signOut();
+    // Forget the Google account too, so the picker shows next time.
+    if (_googleReady) await GoogleSignIn.instance.signOut();
+  }
 
   Future<void> deleteLogin() async => _auth.currentUser?.delete();
 
@@ -44,8 +75,14 @@ class AuthService {
       });
 
   /// Google owners confirm by signing in with Google again.
-  Future<void> confirmWithGoogle() =>
-      _guard(() => _auth.currentUser!.reauthenticateWithProvider(GoogleAuthProvider()));
+  Future<void> confirmWithGoogle() => _guard(() async {
+        final cred = await _googleCredential();
+        if (cred == null) {
+          await _auth.currentUser!.reauthenticateWithProvider(GoogleAuthProvider());
+        } else {
+          await _auth.currentUser!.reauthenticateWithCredential(cred);
+        }
+      });
 
   /// True when this account has the `role: owner` custom claim. The same
   /// claim is what the server checks on every admin operation.
@@ -61,6 +98,10 @@ class AuthService {
       return await run();
     } on FirebaseAuthException catch (e) {
       throw AuthFailure(_friendly(e));
+    } on GoogleSignInException catch (e) {
+      throw AuthFailure(e.code == GoogleSignInExceptionCode.canceled
+          ? 'Sign-in was cancelled.'
+          : 'Google sign-in failed. Check your internet and try again.');
     }
   }
 
