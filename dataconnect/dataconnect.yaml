@@ -1,0 +1,11 @@
+specVersion: "v1"
+serviceId: "emberapp"
+location: "asia-southeast1"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "fdcdb"
+      cloudSql:
+        instanceId: "emberapp-fdc"
+connectorDirs: ["./ember"]

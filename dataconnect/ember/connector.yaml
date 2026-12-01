@@ -1,0 +1,5 @@
+connectorId: ember
+generate:
+  dartSdk:
+    outputDir: ../../lib/dataconnect_generated
+    package: ember_connector

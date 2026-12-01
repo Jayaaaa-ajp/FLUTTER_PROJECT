@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "433474746300",
+    "project_id": "pickleballcourtbookingsystem",
+    "storage_bucket": "pickleballcourtbookingsystem.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:433474746300:android:65e80c54d8894953fb5db9",
+        "android_client_info": {
+          "package_name": "com.ember.ember_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAagHRqwbeOhCZl1cfdkDcd40NvS0UDA1c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

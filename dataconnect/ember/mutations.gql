@@ -1,0 +1,322 @@
+# ---------- Account ----------
+
+mutation UpsertMe($name: String!, $email: String!, $phone: String) @auth(level: USER) {
+  user_upsert(data: { id_expr: "auth.uid", name: $name, email: $email, phone: $phone })
+}
+
+mutation AcceptPrivacy @auth(level: USER) {
+  user_update(key: { id_expr: "auth.uid" }, data: { privacyAcceptedAt_expr: "request.time" })
+}
+
+mutation UpdateProfile($name: String!, $phone: String) @auth(level: USER) {
+  user_update(key: { id_expr: "auth.uid" }, data: { name: $name, phone: $phone })
+}
+
+mutation UpdateNotificationPrefs($reminderHours: Int!, $gameReminders: Boolean!, $courtUpdates: Boolean!)
+@auth(level: USER) {
+  user_update(
+    key: { id_expr: "auth.uid" }
+    data: { reminderHours: $reminderHours, gameReminders: $gameReminders, courtUpdates: $courtUpdates }
+  )
+}
+
+# ---------- Booking: hold the slot (1, 2 or 3 hours) ----------
+# Each variant clears expired holds on the same hours, inserts the booking as
+# "holding" for 10 minutes, then locks every hour. If any hour is already
+# locked, the unique key on BookingHour fails and the whole transaction rolls
+# back, so the player is never charged for a slot someone else has.
+
+mutation HoldBooking1(
+  $code: String!, $courtId: UUID!, $date: Date!, $h1: Int!,
+  $players: Int!, $paddles: Int!, $note: String,
+  $courtTotal: Int!, $paddleTotal: Int!, $total: Int!
+) @auth(level: USER) @transaction {
+  bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1] },
+    booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1] } })
+      @check(expr: "this.size() == 0", message: "That time is closed by Ember. Pick another start time.") { id }
+  }
+  booking_insert(data: {
+    code: $code, userId_expr: "auth.uid", courtId: $courtId, date: $date,
+    startHour: $h1, hours: 1, players: $players, paddles: $paddles, note: $note,
+    courtTotal: $courtTotal, paddleTotal: $paddleTotal, total: $total,
+    status: "holding", holdExpiresAt_time: { now: true, add: { minutes: 10 } }
+  })
+  h1: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h1 })
+}
+
+mutation HoldBooking2(
+  $code: String!, $courtId: UUID!, $date: Date!, $h1: Int!, $h2: Int!,
+  $players: Int!, $paddles: Int!, $note: String,
+  $courtTotal: Int!, $paddleTotal: Int!, $total: Int!
+) @auth(level: USER) @transaction {
+  bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2] },
+    booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2] } })
+      @check(expr: "this.size() == 0", message: "That time is closed by Ember. Pick another start time.") { id }
+  }
+  booking_insert(data: {
+    code: $code, userId_expr: "auth.uid", courtId: $courtId, date: $date,
+    startHour: $h1, hours: 2, players: $players, paddles: $paddles, note: $note,
+    courtTotal: $courtTotal, paddleTotal: $paddleTotal, total: $total,
+    status: "holding", holdExpiresAt_time: { now: true, add: { minutes: 10 } }
+  })
+  h1: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h1 })
+  h2: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h2 })
+}
+
+mutation HoldBooking3(
+  $code: String!, $courtId: UUID!, $date: Date!, $h1: Int!, $h2: Int!, $h3: Int!,
+  $players: Int!, $paddles: Int!, $note: String,
+  $courtTotal: Int!, $paddleTotal: Int!, $total: Int!
+) @auth(level: USER) @transaction {
+  bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2, $h3] },
+    booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2, $h3] } })
+      @check(expr: "this.size() == 0", message: "That time is closed by Ember. Pick another start time.") { id }
+  }
+  booking_insert(data: {
+    code: $code, userId_expr: "auth.uid", courtId: $courtId, date: $date,
+    startHour: $h1, hours: 3, players: $players, paddles: $paddles, note: $note,
+    courtTotal: $courtTotal, paddleTotal: $paddleTotal, total: $total,
+    status: "holding", holdExpiresAt_time: { now: true, add: { minutes: 10 } }
+  })
+  h1: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h1 })
+  h2: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h2 })
+  h3: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h3 })
+}
+
+# Update players / paddles / note on the review screen while the slot is held.
+mutation UpdateHold(
+  $id: UUID!, $players: Int!, $paddles: Int!, $note: String, $paddleTotal: Int!, $total: Int!
+) @auth(level: USER) {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "holding" }
+    } }
+    data: { players: $players, paddles: $paddles, note: $note, paddleTotal: $paddleTotal, total: $total }
+  )
+}
+
+# ---------- Payment (BR-05 / BR-07) ----------
+# The player sends 50% or the full amount to Ember's GCash, Maya or bank
+# account, then submits the receipt screenshot. The court locks right away;
+# the owner checks the receipt in the admin app.
+
+mutation SubmitPayment(
+  $id: UUID!, $payMethod: String!, $payOption: String!, $amountPaid: Int!, $image: String!,
+  $title: String!, $body: String!
+) @auth(level: USER) @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } },
+      status: { eq: "holding" }, holdExpiresAt: { gt_expr: "request.time" }
+    } }
+    data: {
+      status: "paid", payMethod: $payMethod, payOption: $payOption, amountPaid: $amountPaid,
+      receiptUrl: "in-app", paidAt_expr: "request.time"
+    }
+  ) @check(expr: "this != null", message: "Your 10-minute hold ran out. The court is not booked.")
+  receipt_insert(data: { bookingId: $id, userId_expr: "auth.uid", image: $image })
+  notification_insert(data: { userId_expr: "auth.uid", kind: "payment", title: $title, body: $body })
+}
+
+# ---------- Reschedule (BR-08: once, up to 24 hours before) ----------
+# Frees the old hours and locks the new ones in one transaction. A cheaper
+# slot lowers the total (refund requested separately); a pricier one costs
+# nothing extra, so $total never goes up.
+
+mutation RescheduleBooking1(
+  $id: UUID!, $courtId: UUID!, $date: Date!, $h1: Int!, $courtTotal: Int!, $total: Int!
+) @auth(level: USER) @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "paid" }, rescheduleCount: { eq: 0 }, hours: { eq: 1 }
+    } }
+    data: { courtId: $courtId, date: $date, startHour: $h1, courtTotal: $courtTotal, total: $total, rescheduleCount_update: { inc: 1 }, lateNotice: false }
+  ) @check(expr: "this != null", message: "This booking can't be rescheduled.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1] } })
+      @check(expr: "this.size() == 0", message: "That time is closed by Ember.") { id }
+  }
+  h1: bookingHour_insert(data: { bookingId: $id, courtId: $courtId, date: $date, hour: $h1 })
+}
+
+mutation RescheduleBooking2(
+  $id: UUID!, $courtId: UUID!, $date: Date!, $h1: Int!, $h2: Int!, $courtTotal: Int!, $total: Int!
+) @auth(level: USER) @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "paid" }, rescheduleCount: { eq: 0 }, hours: { eq: 2 }
+    } }
+    data: { courtId: $courtId, date: $date, startHour: $h1, courtTotal: $courtTotal, total: $total, rescheduleCount_update: { inc: 1 }, lateNotice: false }
+  ) @check(expr: "this != null", message: "This booking can't be rescheduled.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2] } })
+      @check(expr: "this.size() == 0", message: "That time is closed by Ember.") { id }
+  }
+  h1: bookingHour_insert(data: { bookingId: $id, courtId: $courtId, date: $date, hour: $h1 })
+  h2: bookingHour_insert(data: { bookingId: $id, courtId: $courtId, date: $date, hour: $h2 })
+}
+
+mutation RescheduleBooking3(
+  $id: UUID!, $courtId: UUID!, $date: Date!, $h1: Int!, $h2: Int!, $h3: Int!, $courtTotal: Int!, $total: Int!
+) @auth(level: USER) @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "paid" }, rescheduleCount: { eq: 0 }, hours: { eq: 3 }
+    } }
+    data: { courtId: $courtId, date: $date, startHour: $h1, courtTotal: $courtTotal, total: $total, rescheduleCount_update: { inc: 1 }, lateNotice: false }
+  ) @check(expr: "this != null", message: "This booking can't be rescheduled.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2, $h3] } })
+      @check(expr: "this.size() == 0", message: "That time is closed by Ember.") { id }
+  }
+  h1: bookingHour_insert(data: { bookingId: $id, courtId: $courtId, date: $date, hour: $h1 })
+  h2: bookingHour_insert(data: { bookingId: $id, courtId: $courtId, date: $date, hour: $h2 })
+  h3: bookingHour_insert(data: { bookingId: $id, courtId: $courtId, date: $date, hour: $h3 })
+}
+
+# Moving to a cheaper slot: the overpaid amount goes back (owner approves).
+mutation RequestRescheduleRefund($bookingId: UUID!, $amount: Int!) @auth(level: USER) {
+  refund_insert(data: {
+    bookingId: $bookingId, userId_expr: "auth.uid", amount: $amount,
+    reason: "Rescheduled to a cheaper time", status: "waiting"
+  })
+}
+
+# ---------- BR-11: tell Ember you'll be late ----------
+
+mutation SetLateNotice($id: UUID!, $late: Boolean!) @auth(level: USER) @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "paid" } } }
+    data: { lateNotice: $late }
+  ) @check(expr: "this != null", message: "This booking is no longer active.")
+}
+
+# ---------- Help ----------
+
+mutation SendReport($category: String!, $message: String!, $bookingId: UUID, $photo: String) @auth(level: USER) {
+  report_insert(data: {
+    userId_expr: "auth.uid", category: $category, message: $message, bookingId: $bookingId, photo: $photo
+  })
+}
+
+mutation SendFeedback($rating: Int!, $tags: [String!], $message: String) @auth(level: USER) {
+  feedback_insert(data: { userId_expr: "auth.uid", rating: $rating, tags: $tags, message: $message })
+}
+
+# ---------- Open play (BR-12): pay in full, receipt required ----------
+# Inserts nothing (returns 0) when the session is full, cancelled or past.
+
+mutation JoinOpenPlay($openPlayId: UUID!, $heads: Int!, $amount: Int!, $payMethod: String!, $image: String!)
+@auth(level: USER) {
+  _execute(
+    sql: """
+      WITH op AS (
+        SELECT o.id, o.date, o.start_hour FROM open_play o
+        WHERE o.id = $1::uuid AND o.status = 'open' AND o.date >= CURRENT_DATE
+          AND (SELECT COALESCE(SUM(j.heads), 0) FROM open_play_join j WHERE j.open_play_id = o.id) + $2 <= o.max_players
+      ),
+      j AS (
+        INSERT INTO open_play_join (id, open_play_id, user_id, heads, amount, pay_method, created_at)
+        SELECT gen_random_uuid(), op.id, $6, $2, $3, $4, now() FROM op
+        RETURNING id
+      ),
+      r AS (
+        INSERT INTO receipt (id, open_play_join_id, user_id, image, created_at)
+        SELECT gen_random_uuid(), j.id, $6, $5, now() FROM j
+      )
+      INSERT INTO notification (id, user_id, kind, title, body, read, created_at)
+      SELECT gen_random_uuid(), $6, 'payment', 'You joined open play',
+             'Paid ₱' || $3 || ' for ' || $2 || ' head(s). See you on the court!', false, now()
+      FROM j
+    """,
+    params: [$openPlayId, $heads, $amount, $payMethod, $image, { _expr: "auth.uid" }]
+  )
+}
+
+# ---------- Privacy (RA 10173) ----------
+# Cancels upcoming games (refunds follow the 24-hour rule), frees their hours,
+# and anonymises the profile. Receipts stay as long as tax rules require.
+mutation DeleteMyAccount @auth(level: USER) {
+  _execute(
+    sql: """
+      WITH up AS (
+        UPDATE booking SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'Account deleted'
+        WHERE user_id = $1 AND status IN ('paid', 'holding') AND date >= CURRENT_DATE
+        RETURNING id, total, amount_paid, date, start_hour
+      ),
+      h AS (
+        DELETE FROM booking_hour WHERE booking_id IN (SELECT id FROM up)
+      ),
+      rf AS (
+        INSERT INTO refund (id, booking_id, user_id, amount, reason, status, created_at)
+        SELECT gen_random_uuid(), up.id, $1, up.amount_paid, 'Account deleted', 'waiting', now()
+        FROM up WHERE up.amount_paid > 0
+          AND (up.date + make_interval(hours => up.start_hour)) > now() + interval '24 hours'
+      ),
+      n AS (
+        DELETE FROM notification WHERE user_id = $1
+      ),
+      f AS (
+        UPDATE feedback SET message = NULL WHERE user_id = $1
+      )
+      UPDATE "user" SET name = 'Deleted player', email = '', phone = NULL, deleted_at = now()
+      WHERE id = $1
+    """,
+    params: [{ _expr: "auth.uid" }]
+  )
+}
+
+# Player backed out of payment, or the hold timer ran out.
+mutation ReleaseHold($id: UUID!) @auth(level: USER) @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "holding" }
+    } }
+    data: { status: "expired" }
+  )
+  bookingHour_deleteMany(where: {
+    booking: { id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "expired" } }
+  })
+}
+
+# ---------- Cancel ----------
+# refundStatus is "waiting" when cancelled 24+ hours before, else "not_eligible".
+mutation CancelBooking($id: UUID!, $reason: String!, $refundAmount: Int!, $refundStatus: String!)
+@auth(level: USER) @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } }, status: { eq: "paid" }
+    } }
+    data: { status: "cancelled", cancelledAt_expr: "request.time", cancelReason: $reason }
+  ) @check(expr: "this != null", message: "This booking can't be cancelled.")
+  bookingHour_deleteMany(where: {
+    booking: { id: { eq: $id }, user: { id: { eq_expr: "auth.uid" } } }
+  })
+  refund_insert(data: {
+    bookingId: $id, userId_expr: "auth.uid", amount: $refundAmount, reason: $reason, status: $refundStatus
+  })
+}
+
+# ---------- Notifications ----------
+
+mutation MarkAllNotificationsRead @auth(level: USER) {
+  notification_updateMany(
+    where: { user: { id: { eq_expr: "auth.uid" } }, read: { eq: false } }
+    data: { read: true }
+  )
+}

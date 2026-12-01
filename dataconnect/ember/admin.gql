@@ -1,0 +1,495 @@
+# ===================== OWNER (ADMIN) OPERATIONS =====================
+# Every operation here requires the Firebase custom claim role == "owner".
+# The claim is set once per owner account (see tool/make_owner.js), so a
+# player can never call these, even from a modified app.
+
+# ---------- Reads ----------
+
+# One day of both courts: schedule table, dashboard, walk-in screen.
+query AdminDay($date: Date!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  bookings(
+    where: { date: { eq: $date }, status: { in: ["holding", "paid", "checked_in"] } }
+    orderBy: { startHour: ASC }
+  ) {
+    id code startHour hours players paddles total amountPaid payOption payMethod status
+    holdExpiresAt source guestName guestPhone receiptUrl receiptCheckedAt lateNotice checkedInAt
+    court { id }
+    user { id name phone }
+  }
+  blockedHours(where: { date: { eq: $date } }) {
+    id hour reason
+    court { id }
+    openPlay { id }
+  }
+  queueEntries(where: { date: { eq: $date }, status: { eq: "waiting" } }, orderBy: { arrivedAt: ASC }) {
+    id name phone hours arrivedAt
+  }
+}
+
+query AdminBookings($from: Date!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  active: bookings(
+    where: { date: { ge: $from }, status: { in: ["paid", "checked_in"] } }
+    orderBy: [{ date: ASC }, { startHour: ASC }]
+    limit: 300
+  ) {
+    id code date startHour hours total amountPaid status source guestName receiptUrl receiptCheckedAt
+    court { id name }
+    user { id name }
+  }
+  cancelled: bookings(
+    where: { status: { in: ["cancelled", "refunded", "no_show", "rejected"] } }
+    orderBy: { cancelledAt: DESC }
+    limit: 100
+  ) {
+    id code date startHour hours total amountPaid status source guestName receiptUrl receiptCheckedAt
+    court { id name }
+    user { id name }
+  }
+}
+
+query AdminBooking($id: UUID!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  booking(id: $id) {
+    id code date startHour hours players paddles note
+    courtTotal paddleTotal total amountPaid payOption status payMethod receiptNo receiptUrl
+    receiptCheckedAt balancePaidAt lateNotice paidAt
+    cancelledAt cancelReason checkedInAt createdAt source guestName guestPhone
+    court { id name }
+    user { id name phone email }
+  }
+}
+
+query AdminRefunds @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  refunds(where: { status: { ne: "not_eligible" } }, orderBy: { createdAt: DESC }, limit: 100) {
+    id amount reason status createdAt decidedAt
+    user { id name }
+    booking { id code date startHour hours payMethod cancelledAt court { name } }
+    openPlayJoin { id openPlay { date startHour court { name } } }
+  }
+}
+
+query AdminReports @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  reports(orderBy: { createdAt: DESC }, limit: 200) {
+    id category message status createdAt
+    user { id name }
+    booking { code court { id } }
+  }
+}
+
+query AdminPlayers @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  users(where: { role: { eq: "player" } }, limit: 5000) { id }
+}
+
+# Every closed hour from today on, for the Block time list.
+query AdminClosedHours($from: Date!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  blockedHours(where: { date: { ge: $from } }, orderBy: [{ date: ASC }, { hour: ASC }], limit: 500) {
+    id date hour reason
+    court { id name }
+    openPlay { id }
+  }
+}
+
+query AdminOpenPlays($from: Date!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  openPlays(
+    where: { date: { ge: $from }, status: { eq: "open" } }
+    orderBy: [{ date: ASC }, { startHour: ASC }]
+  ) {
+    id date startHour hours maxPlayers level pricePerHead
+    court { id name }
+    openPlayJoins_on_openPlay { id heads amount user { name } }
+  }
+}
+
+query AdminAnnouncements @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  announcements(where: { active: { eq: true } }, orderBy: { createdAt: DESC }, limit: 20) {
+    id title message audience createdAt
+  }
+}
+
+# Raw rows for Summary reports; the app adds them up by band, day and player.
+query AdminSummary($from: Date!, $to: Date!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  bookings(
+    where: { date: { ge: $from, le: $to }, status: { in: ["paid", "checked_in"] } }
+    limit: 5000
+  ) {
+    date startHour hours total amountPaid source guestName
+    court { id }
+    user { id name }
+  }
+  openPlayJoins(where: { openPlay: { date: { ge: $from, le: $to }, status: { eq: "open" } } }, limit: 5000) {
+    heads amount
+    openPlay { date court { id } }
+  }
+}
+
+# ---------- Bookings: check-in, payment status, late rule ----------
+
+mutation AdminCheckIn($id: UUID!) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { _and: [
+      { id: { eq: $id } }, { status: { eq: "paid" } },
+      { _or: [{ receiptUrl: { isNull: true } }, { receiptCheckedAt: { isNull: false } }] }
+    ] } }
+    data: { status: "checked_in", checkedInAt_expr: "request.time" }
+  ) @check(expr: "this != null", message: "Approve the payment first. Only approved bookings can be checked in.")
+}
+
+mutation AdminUndoCheckIn($id: UUID!) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, status: { eq: "checked_in" } } }
+    data: { status: "paid", checkedInAt: null }
+  ) @check(expr: "this != null", message: "This booking isn't checked in.")
+}
+
+# BR-07: the other 50% was paid at the desk.
+mutation AdminMarkFullyPaid($id: UUID!, $total: Int!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, status: { in: ["paid", "checked_in"] } } }
+    data: { amountPaid: $total, balancePaidAt_expr: "request.time" }
+  ) @check(expr: "this != null", message: "This booking is no longer active.")
+}
+
+# Undo: back to only the down payment received.
+mutation AdminMarkPending($id: UUID!, $amountPaid: Int!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, status: { in: ["paid", "checked_in"] } } }
+    data: { amountPaid: $amountPaid, balancePaidAt: null }
+  ) @check(expr: "this != null", message: "This booking is no longer active.")
+}
+
+# Payment approval: a booking paid in the app stays "waiting for approval"
+# (hours reserved, no QR pass yet) until the owner checks the receipt.
+mutation AdminApprovePayment($id: UUID!, $userId: String!, $title: String!, $body: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, status: { in: ["paid", "checked_in"] },
+      receiptUrl: { isNull: false }, receiptCheckedAt: { isNull: true }
+    } }
+    data: { receiptCheckedAt_expr: "request.time" }
+  ) @check(expr: "this != null", message: "This payment was already approved or the booking is no longer active.")
+  notification_insert(data: { userId: $userId, kind: "booking", title: $title, body: $body })
+}
+
+# The receipt is fake, wrong amount or unreadable: the booking is not
+# approved, the hours open again and the player is told why.
+mutation AdminRejectPayment($id: UUID!, $userId: String!, $reason: String!, $title: String!, $body: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: {
+      id: { eq: $id }, status: { eq: "paid" },
+      receiptUrl: { isNull: false }, receiptCheckedAt: { isNull: true }
+    } }
+    data: { status: "rejected", cancelledAt_expr: "request.time", cancelReason: $reason }
+  ) @check(expr: "this != null", message: "Only payments still waiting for approval can be rejected.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+  notification_insert(data: { userId: $userId, kind: "booking", title: $title, body: $body })
+}
+
+# Player didn't pay the balance: cancel without refund, free the hours.
+mutation AdminCancelUnpaid($id: UUID!, $userId: String!, $reason: String!, $title: String!, $body: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, status: { in: ["paid", "checked_in"] } } }
+    data: { status: "cancelled", cancelledAt_expr: "request.time", cancelReason: $reason }
+  ) @check(expr: "this != null", message: "This booking is no longer active.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+  notification_insert(data: { userId: $userId, kind: "booking", title: $title, body: $body })
+}
+
+# BR-11: 30 minutes late and not checked in. Court opens for walk-ins.
+mutation AdminNoShow($id: UUID!, $userId: String!, $title: String!, $body: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, status: { eq: "paid" }, lateNotice: { eq: false } } }
+    data: { status: "no_show", cancelledAt_expr: "request.time", cancelReason: "30 minutes late, not checked in" }
+  ) @check(expr: "this != null", message: "Can't auto-cancel: checked in, late notice given, or already cancelled.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+  notification_insert(data: { userId: $userId, kind: "booking", title: $title, body: $body })
+}
+
+# "Cancel (court problem) and refund": the owner's fault, so always a full refund.
+mutation AdminCancelAndRefund(
+  $id: UUID!, $userId: String!, $amount: Int!, $reason: String!, $title: String!, $body: String!
+) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, status: { in: ["paid", "checked_in"] } } }
+    data: { status: "refunded", cancelledAt_expr: "request.time", cancelReason: $reason }
+  ) @check(expr: "this != null", message: "This booking is no longer active.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+  refund_insert(data: {
+    bookingId: $id, userId: $userId, amount: $amount, reason: $reason,
+    status: "refunded", decidedAt_expr: "request.time"
+  })
+  notification_insert(data: { userId: $userId, kind: "refund", title: $title, body: $body })
+}
+
+# Walk-ins and no-account bookings: cancel and free the hours (cash is settled at the desk).
+mutation AdminCancelWalkIn($id: UUID!, $reason: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  booking_update(
+    first: { where: { id: { eq: $id }, source: { eq: "walk_in" }, status: { in: ["paid", "checked_in"] } } }
+    data: { status: "cancelled", cancelledAt_expr: "request.time", cancelReason: $reason }
+  ) @check(expr: "this != null", message: "This walk-in is no longer active.")
+  bookingHour_deleteMany(where: { booking: { id: { eq: $id } } })
+}
+
+# Approve or decline a player's refund request.
+# $bookingStatus is "refunded" when approved, "cancelled" when declined.
+mutation AdminDecideRefund(
+  $id: UUID!, $bookingId: UUID!, $userId: String!, $status: String!, $bookingStatus: String!,
+  $title: String!, $body: String!
+) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  refund_update(
+    first: { where: { id: { eq: $id }, status: { eq: "waiting" } } }
+    data: { status: $status, decidedAt_expr: "request.time" }
+  ) @check(expr: "this != null", message: "This refund was already decided.")
+  booking_update(id: $bookingId, data: { status: $bookingStatus })
+  notification_insert(data: { userId: $userId, kind: "refund", title: $title, body: $body })
+}
+
+mutation AdminSetReportStatus(
+  $id: UUID!, $userId: String!, $status: String!, $title: String!, $body: String!
+) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  report_update(id: $id, data: { status: $status })
+  notification_insert(data: { userId: $userId, kind: "report", title: $title, body: $body })
+}
+
+# ---------- Walk-ins (1, 2 or 3 hours), paid in full at the counter ----------
+
+mutation AdminWalkIn1(
+  $code: String!, $courtId: UUID!, $date: Date!, $h1: Int!,
+  $name: String!, $phone: String, $payMethod: String!, $total: Int!
+) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1] },
+    booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1] } })
+      @check(expr: "this.size() == 0", message: "That time is closed.") { id }
+  }
+  booking_insert(data: {
+    code: $code, source: "walk_in", guestName: $name, guestPhone: $phone, courtId: $courtId, date: $date,
+    startHour: $h1, hours: 1, players: 4, paddles: 0, courtTotal: $total, paddleTotal: 0, total: $total,
+    status: "paid", payOption: "full", amountPaid: $total, payMethod: $payMethod,
+    holdExpiresAt_expr: "request.time", paidAt_expr: "request.time"
+  })
+  h1: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h1 })
+}
+
+mutation AdminWalkIn2(
+  $code: String!, $courtId: UUID!, $date: Date!, $h1: Int!, $h2: Int!,
+  $name: String!, $phone: String, $payMethod: String!, $total: Int!
+) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2] },
+    booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2] } })
+      @check(expr: "this.size() == 0", message: "That time is closed.") { id }
+  }
+  booking_insert(data: {
+    code: $code, source: "walk_in", guestName: $name, guestPhone: $phone, courtId: $courtId, date: $date,
+    startHour: $h1, hours: 2, players: 4, paddles: 0, courtTotal: $total, paddleTotal: 0, total: $total,
+    status: "paid", payOption: "full", amountPaid: $total, payMethod: $payMethod,
+    holdExpiresAt_expr: "request.time", paidAt_expr: "request.time"
+  })
+  h1: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h1 })
+  h2: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h2 })
+}
+
+mutation AdminWalkIn3(
+  $code: String!, $courtId: UUID!, $date: Date!, $h1: Int!, $h2: Int!, $h3: Int!,
+  $name: String!, $phone: String, $payMethod: String!, $total: Int!
+) @auth(expr: "auth != null && auth.token.role == 'owner'") @transaction {
+  bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2, $h3] },
+    booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  query @redact {
+    blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2, $h3] } })
+      @check(expr: "this.size() == 0", message: "That time is closed.") { id }
+  }
+  booking_insert(data: {
+    code: $code, source: "walk_in", guestName: $name, guestPhone: $phone, courtId: $courtId, date: $date,
+    startHour: $h1, hours: 3, players: 4, paddles: 0, courtTotal: $total, paddleTotal: 0, total: $total,
+    status: "paid", payOption: "full", amountPaid: $total, payMethod: $payMethod,
+    holdExpiresAt_expr: "request.time", paidAt_expr: "request.time"
+  })
+  h1: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h1 })
+  h2: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h2 })
+  h3: bookingHour_insert(data: { bookingId_expr: "response.booking_insert.id", courtId: $courtId, date: $date, hour: $h3 })
+}
+
+# ---------- Walk-in queue ----------
+
+mutation AdminQueueAdd($name: String!, $phone: String, $hours: Int!, $date: Date!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") {
+  queueEntry_insert(data: { name: $name, phone: $phone, hours: $hours, date: $date })
+}
+
+# served | removed
+mutation AdminQueueSetStatus($id: UUID!, $status: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") {
+  queueEntry_update(id: $id, data: { status: $status })
+}
+
+# ---------- Closing hours ----------
+
+# Close hours on one court. Skips hours that are already booked or already
+# closed, so the owner can never silently close over a paying player.
+mutation AdminBlockHours($courtId: UUID!, $date: Date!, $hours: [Int!]!, $reason: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") {
+  _execute(
+    sql: """
+      INSERT INTO blocked_hour (id, court_id, date, hour, reason)
+      SELECT gen_random_uuid(), $1::uuid, $2::date, h, $4
+      FROM unnest($3::int[]) AS h
+      WHERE NOT EXISTS (
+        SELECT 1 FROM booking_hour bh
+        WHERE bh.court_id = $1::uuid AND bh.date = $2::date AND bh.hour = h
+      )
+      ON CONFLICT DO NOTHING
+    """,
+    params: [$courtId, $date, $hours, $reason]
+  )
+}
+
+# Reopen hours. Open play hours are left alone; cancel the session instead.
+mutation AdminUnblockHours($ids: [UUID!]!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  blockedHour_deleteMany(where: { id: { in: $ids }, openPlayId: { isNull: true } })
+}
+
+# ---------- Prices ----------
+
+mutation AdminSavePrices($rateMorning: Int!, $rateMidday: Int!, $rateAfternoon: Int!, $rateEvening: Int!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") {
+  settings_update(key: { id: "main" }, data: {
+    rateMorning: $rateMorning, rateMidday: $rateMidday,
+    rateAfternoon: $rateAfternoon, rateEvening: $rateEvening
+  })
+}
+
+mutation AdminSetOpenPlayPrice($price: Int!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  settings_update(key: { id: "main" }, data: { openPlayPrice: $price })
+}
+
+# ---------- Open play (BR-12) ----------
+
+# Creates the session and closes its hours in one statement. Inserts nothing
+# (returns 0) if any of those hours is already booked; fails if one is closed.
+mutation AdminCreateOpenPlay(
+  $courtId: UUID!, $date: Date!, $startHour: Int!, $hours: Int!,
+  $maxPlayers: Int!, $level: String!, $price: Int!
+) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  _execute(
+    sql: """
+      WITH free AS (
+        SELECT NOT EXISTS (
+          SELECT 1 FROM booking_hour
+          WHERE court_id = $1::uuid AND date = $2::date AND hour >= $3 AND hour < $3 + $4
+        ) AS ok
+      ),
+      op AS (
+        INSERT INTO open_play (id, court_id, date, start_hour, hours, max_players, level, price_per_head, status, created_at)
+        SELECT gen_random_uuid(), $1::uuid, $2::date, $3, $4, $5, $6, $7, 'open', now()
+        FROM free WHERE ok
+        RETURNING id
+      )
+      INSERT INTO blocked_hour (id, court_id, date, hour, reason, open_play_id)
+      SELECT gen_random_uuid(), $1::uuid, $2::date, h, 'open_play', op.id
+      FROM op, generate_series($3, $3 + $4 - 1) AS h
+    """,
+    params: [$courtId, $date, $startHour, $hours, $maxPlayers, $level, $price]
+  )
+}
+
+# Cancels the session, reopens its hours, refunds and notifies everyone who joined.
+mutation AdminCancelOpenPlay($id: UUID!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  _execute(
+    sql: """
+      WITH c AS (
+        UPDATE open_play SET status = 'cancelled' WHERE id = $1::uuid AND status = 'open' RETURNING id
+      ),
+      d AS (
+        DELETE FROM blocked_hour WHERE open_play_id IN (SELECT id FROM c)
+      ),
+      r AS (
+        INSERT INTO refund (id, open_play_join_id, user_id, amount, reason, status, created_at, decided_at)
+        SELECT gen_random_uuid(), j.id, j.user_id, j.amount, 'Open play cancelled', 'refunded', now(), now()
+        FROM open_play_join j WHERE j.open_play_id IN (SELECT id FROM c)
+        RETURNING user_id, amount
+      )
+      INSERT INTO notification (id, user_id, kind, title, body, read, created_at)
+      SELECT gen_random_uuid(), user_id, 'refund', 'Open play cancelled',
+             'Ember cancelled the open play session. Your ₱' || amount || ' is being refunded in full.', false, now()
+      FROM r
+    """,
+    params: [$id]
+  )
+}
+
+# ---------- Announcements ----------
+
+# Banner on Home + a notification for every player.
+mutation AdminAnnounceAll($title: String!, $message: String!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") {
+  _execute(
+    sql: """
+      WITH banner AS (
+        INSERT INTO announcement (id, title, message, audience, active, created_at)
+        VALUES (gen_random_uuid(), $1, $2, 'all', true, now())
+      )
+      INSERT INTO notification (id, user_id, kind, title, body, read, created_at)
+      SELECT gen_random_uuid(), u.id, 'announcement', $1, $2, false, now()
+      FROM "user" u WHERE u.role = 'player'
+    """,
+    params: [$title, $message]
+  )
+}
+
+# Notification only to players with a paid game on $date (e.g. rain delay).
+mutation AdminAnnounceToday($title: String!, $message: String!, $date: Date!)
+@auth(expr: "auth != null && auth.token.role == 'owner'") {
+  _execute(
+    sql: """
+      INSERT INTO notification (id, user_id, kind, title, body, read, created_at)
+      SELECT gen_random_uuid(), b.user_id, 'announcement', $1, $2, false, now()
+      FROM (
+        SELECT DISTINCT user_id FROM booking
+        WHERE date = $3::date AND status IN ('paid', 'checked_in') AND user_id IS NOT NULL
+      ) b
+    """,
+    params: [$title, $message, $date]
+  )
+}
+
+mutation AdminRemoveAnnouncement($id: UUID!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  announcement_update(id: $id, data: { active: false })
+}
+
+# ---------- Receipts and payment accounts ----------
+
+# The receipt screenshot for one booking, to check the payment (BR-07).
+query AdminReceipt($bookingId: UUID!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  receipts(where: { booking: { id: { eq: $bookingId } } }, orderBy: { createdAt: DESC }, limit: 1) {
+    image createdAt
+  }
+}
+
+query AdminReportPhoto($id: UUID!) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  report(id: $id) { photo }
+}
+
+# Where players send money: shown on the customer Payment screen.
+mutation AdminSavePaymentAccounts(
+  $accountName: String, $gcashNumber: String, $mayaNumber: String, $bankName: String, $bankAccount: String
+) @auth(expr: "auth != null && auth.token.role == 'owner'") {
+  settings_update(key: { id: "main" }, data: {
+    accountName: $accountName, gcashNumber: $gcashNumber, mayaNumber: $mayaNumber,
+    bankName: $bankName, bankAccount: $bankAccount
+  })
+}

@@ -1,0 +1,220 @@
+# Ember Pickleball — data model (matches the Booking App Proposal).
+#
+# Booking rule: a booking "locks" every hour it covers by inserting one
+# BookingHour row per hour. BookingHour is unique on (court, date, hour), so
+# two players can never hold the same hour — even if they pay at the same
+# second, the database rejects the second insert.
+
+type User @table(key: "id") {
+  "Firebase Auth uid"
+  id: String!
+  name: String!
+  email: String!
+  phone: String
+  "player | owner"
+  role: String! @default(value: "player")
+  privacyAcceptedAt: Timestamp
+  "Hours before a game to send a reminder: 1, 3 or 24"
+  reminderHours: Int! @default(value: 1)
+  gameReminders: Boolean! @default(value: true)
+  courtUpdates: Boolean! @default(value: true)
+  "Set when the player deletes their account (data is anonymised)"
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Court @table {
+  number: Int! @unique
+  name: String!
+  description: String!
+  details: String
+}
+
+"Single row with id 'main'. Prices apply to both courts."
+type Settings @table(key: "id") {
+  id: String!
+  "BR-04: 4 time frames. 6–9 AM"
+  rateMorning: Int!
+  "10 AM – 1 PM"
+  rateMidday: Int!
+  "2 PM – 5 PM"
+  rateAfternoon: Int!
+  "6 PM onwards (lights on)"
+  rateEvening: Int!
+  openHour: Int!
+  closeHour: Int!
+  paddleFee: Int!
+  holdMinutes: Int!
+  maxHours: Int!
+  "BR-05: share of the total paid online to book (50)"
+  downPaymentPercent: Int!
+  "BR-12: open play price per head"
+  openPlayPrice: Int!
+  "Where players send payments (shown with the QR on the Payment screen)"
+  accountName: String
+  gcashNumber: String
+  mayaNumber: String
+  bankName: String
+  bankAccount: String
+}
+
+"Payment receipt screenshot (BR-05/07): compressed JPEG, base64. Only the owner can read it."
+type Receipt @table {
+  booking: Booking
+  openPlayJoin: OpenPlayJoin
+  user: User!
+  image: String!
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Booking @table {
+  "Shown to players and at the desk, e.g. EMB-1031-0042"
+  code: String! @unique
+  "Null for walk-ins booked at the desk"
+  user: User
+  "online | walk_in"
+  source: String! @default(value: "online")
+  "Walk-in player's name and number (no app account)"
+  guestName: String
+  guestPhone: String
+  court: Court!
+  date: Date!
+  startHour: Int!
+  hours: Int!
+  players: Int!
+  paddles: Int!
+  note: String
+  courtTotal: Int!
+  paddleTotal: Int!
+  total: Int!
+  "holding | paid | checked_in | cancelled | refunded | expired | no_show"
+  status: String! @default(value: "holding")
+  holdExpiresAt: Timestamp!
+  "gcash | maya | bank | card | cash"
+  payMethod: String
+  "half (50% down) | full"
+  payOption: String! @default(value: "full")
+  "Money received so far. Less than total = balance due at the desk."
+  amountPaid: Int! @default(value: 0)
+  receiptNo: String
+  "Uploaded payment receipt (BR-05); the owner checks it (BR-07)"
+  receiptUrl: String
+  receiptCheckedAt: Timestamp
+  balancePaidAt: Timestamp
+  "BR-11: player said they'll be late, at least 1 hour before"
+  lateNotice: Boolean! @default(value: false)
+  paidAt: Timestamp
+  rescheduleCount: Int! @default(value: 0)
+  cancelledAt: Timestamp
+  cancelReason: String
+  checkedInAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+"One row per locked hour. The unique key is what prevents double booking."
+type BookingHour @table @unique(fields: ["court", "date", "hour"]) {
+  booking: Booking!
+  court: Court!
+  date: Date!
+  hour: Int!
+}
+
+"Hours the owner closed for repairs, events, weather or holidays."
+type BlockedHour @table @unique(fields: ["court", "date", "hour"]) {
+  court: Court!
+  date: Date!
+  hour: Int!
+  "maintenance | private_event | bad_weather | holiday | open_play"
+  reason: String!
+  "Set when the hour is closed for an open play session"
+  openPlay: OpenPlay
+}
+
+type Refund @table {
+  booking: Booking
+  openPlayJoin: OpenPlayJoin
+  user: User!
+  amount: Int!
+  reason: String!
+  "waiting | refunded | declined | not_eligible"
+  status: String! @default(value: "waiting")
+  createdAt: Timestamp! @default(expr: "request.time")
+  decidedAt: Timestamp
+}
+
+type Report @table {
+  user: User!
+  booking: Booking
+  "payment | court_condition | booking | app | other"
+  category: String!
+  message: String!
+  "sent | in_review | fixed"
+  status: String! @default(value: "sent")
+  "Optional photo or screenshot, compressed JPEG base64"
+  photo: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Feedback @table {
+  user: User!
+  rating: Int!
+  tags: [String!]
+  message: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Notification @table {
+  user: User!
+  "reminder | payment | refund | report | announcement | feedback"
+  kind: String!
+  title: String!
+  body: String!
+  read: Boolean! @default(value: false)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Announcement @table {
+  title: String!
+  message: String!
+  "all | today"
+  audience: String!
+  "The owner can take a banner down"
+  active: Boolean! @default(value: true)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+"Walk-in waiting list, first come first served."
+type QueueEntry @table {
+  name: String!
+  phone: String
+  hours: Int!
+  date: Date!
+  "waiting | served | removed"
+  status: String! @default(value: "waiting")
+  arrivedAt: Timestamp! @default(expr: "request.time")
+}
+
+"BR-12: open play session. Its hours are closed to normal bookings."
+type OpenPlay @table {
+  court: Court!
+  date: Date!
+  startHour: Int!
+  hours: Int!
+  maxPlayers: Int!
+  "All levels | Beginners welcome | Intermediate and up"
+  level: String!
+  pricePerHead: Int!
+  "open | cancelled"
+  status: String! @default(value: "open")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type OpenPlayJoin @table {
+  openPlay: OpenPlay!
+  user: User!
+  heads: Int!
+  amount: Int!
+  payMethod: String
+  receiptNo: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}

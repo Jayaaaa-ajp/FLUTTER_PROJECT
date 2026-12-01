@@ -1,0 +1,101 @@
+# ---------- Public (anyone can read) ----------
+
+query GetSettings @auth(level: PUBLIC, insecureReason: "Read-only public info: prices, courts, open hours and announcements. No personal data.") {
+  settings(key: { id: "main" }) {
+    rateMorning rateMidday rateAfternoon rateEvening openHour closeHour paddleFee holdMinutes maxHours
+    downPaymentPercent openPlayPrice accountName gcashNumber mayaNumber bankName bankAccount
+  }
+}
+
+# Open play sessions players can join (only head counts, no names).
+query PublicOpenPlays($from: Date!) @auth(level: PUBLIC, insecureReason: "Session times and head counts only. No personal data.") {
+  openPlays(where: { date: { ge: $from }, status: { eq: "open" } }, orderBy: [{ date: ASC }, { startHour: ASC }]) {
+    id date startHour hours maxPlayers level pricePerHead
+    court { id name }
+    openPlayJoins_on_openPlay { heads }
+  }
+}
+
+# Today's walk-in queue on Home. First names only are shown in the app.
+query PublicQueue($date: Date!) @auth(level: USER, insecureReason: "Signed-in players see today's walk-in line (name, hours, arrival time).") {
+  queueEntries(where: { date: { eq: $date }, status: { eq: "waiting" } }, orderBy: { arrivedAt: ASC }) {
+    id name hours arrivedAt
+  }
+}
+
+query ListCourts @auth(level: PUBLIC, insecureReason: "Read-only public info: prices, courts, open hours and announcements. No personal data.") {
+  courts(orderBy: { number: ASC }) { id number name description details }
+}
+
+# Every locked or closed hour on one date. The app turns this into open slots.
+query DayAvailability($date: Date!) @auth(level: PUBLIC, insecureReason: "Read-only public info: prices, courts, open hours and announcements. No personal data.") {
+  bookingHours(where: { date: { eq: $date } }) {
+    hour
+    court { id }
+    booking { id status holdExpiresAt }
+  }
+  blockedHours(where: { date: { eq: $date } }) {
+    hour reason
+    court { id }
+  }
+}
+
+query LatestAnnouncement @auth(level: PUBLIC, insecureReason: "Read-only public info: prices, courts, open hours and announcements. No personal data.") {
+  announcements(where: { active: { eq: true } }, orderBy: { createdAt: DESC }, limit: 1) { id title message createdAt }
+}
+
+# ---------- Signed-in player ----------
+
+query GetMe @auth(level: USER) {
+  user(key: { id_expr: "auth.uid" }) {
+    id name email phone role privacyAcceptedAt reminderHours gameReminders courtUpdates
+  }
+}
+
+query MyBookings @auth(level: USER) {
+  bookings(
+    where: {
+      user: { id: { eq_expr: "auth.uid" } }
+      status: { in: ["paid", "checked_in", "cancelled", "refunded", "no_show", "rejected"] }
+    }
+    orderBy: [{ date: ASC }, { startHour: ASC }]
+  ) {
+    id code date startHour hours players paddles note
+    courtTotal paddleTotal total status payMethod payOption amountPaid receiptNo paidAt lateNotice checkedInAt
+    rescheduleCount cancelledAt cancelReason receiptUrl receiptCheckedAt createdAt
+    court { id number name }
+    refunds_on_booking { amount status }
+  }
+}
+
+query MyReports @auth(level: USER) {
+  reports(where: { user: { id: { eq_expr: "auth.uid" } } }, orderBy: { createdAt: DESC }) {
+    id category message status createdAt
+    booking { code }
+  }
+}
+
+query MyOpenPlayJoins @auth(level: USER) {
+  openPlayJoins(where: { user: { id: { eq_expr: "auth.uid" } } }, orderBy: { createdAt: DESC }) {
+    id heads amount payMethod createdAt
+    openPlay { id date startHour hours level status court { name } }
+  }
+}
+
+# "Download my data" (RA 10173 right to access).
+query MyData @auth(level: USER) {
+  user(key: { id_expr: "auth.uid" }) { id name email phone createdAt privacyAcceptedAt }
+  bookings(where: { user: { id: { eq_expr: "auth.uid" } } }) {
+    code date startHour hours total amountPaid status payMethod paidAt court { name }
+  }
+  reports(where: { user: { id: { eq_expr: "auth.uid" } } }) { category message status createdAt }
+  feedbacks(where: { user: { id: { eq_expr: "auth.uid" } } }) { rating tags message createdAt }
+}
+
+query MyNotifications @auth(level: USER) {
+  notifications(
+    where: { user: { id: { eq_expr: "auth.uid" } } }
+    orderBy: { createdAt: DESC }
+    limit: 50
+  ) { id kind title body read createdAt }
+}
