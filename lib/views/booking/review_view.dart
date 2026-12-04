@@ -66,7 +66,7 @@ class _ReviewViewState extends State<ReviewView> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(d.court.name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: s.text)),
                       const SizedBox(height: 4),
-                      Text('Ember Pickleball · Sitio Kalubihan', style: TextStyle(fontSize: 14, color: s.muted)),
+                      Text('Pickleball App · Sitio Kalubihan', style: TextStyle(fontSize: 14, color: s.muted)),
                     ]),
                   ),
                   TextButton(

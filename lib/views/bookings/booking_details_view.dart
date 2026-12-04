@@ -47,7 +47,7 @@ class BookingDetailsView extends StatelessWidget {
     final c = context.read<BookingsViewModel>();
     final err = await c.setLateNotice(b, !b.lateNotice);
     if (!context.mounted) return;
-    toast(context, err ?? (b.lateNotice ? 'Late notice removed.' : 'Ember knows you\'re running late. Your court is kept for you.'));
+    toast(context, err ?? (b.lateNotice ? 'Late notice removed.' : 'Pickleball App knows you\'re running late. Your court is kept for you.'));
   }
 
   @override
@@ -143,7 +143,7 @@ class BookingDetailsView extends StatelessWidget {
             if (b.status == 'rejected') ...[
               const SizedBox(height: 16),
               NoteLine(
-                'Ember could not approve this payment${b.cancelReason != null ? ': ${b.cancelReason}' : ''}. '
+                'Pickleball App could not approve this payment${b.cancelReason != null ? ': ${b.cancelReason}' : ''}. '
                 'The time was released. If you already sent money, use Get help so the owner can sort it out.',
                 icon: Icons.error_outline,
               ),
@@ -180,9 +180,9 @@ class _LateCard extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           b.lateNotice
-              ? 'Ember knows you\'re running late. We\'ll keep your court for the first 15 minutes. Your game still ends on time.'
+              ? 'Pickleball App knows you\'re running late. We\'ll keep your court for the first 15 minutes. Your game still ends on time.'
               : can
-                  ? 'Tell Ember at least 1 hour before. We keep your court for 15 minutes, then it may go to walk-ins.'
+                  ? 'Tell Pickleball App at least 1 hour before. We keep your court for 15 minutes, then it may go to walk-ins.'
                   : 'Late notices close 1 hour before your game. Call the front desk if you\'re on your way.',
           style: TextStyle(fontSize: 13, height: 1.45, color: s.muted),
         ),

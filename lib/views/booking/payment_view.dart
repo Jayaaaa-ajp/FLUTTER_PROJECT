@@ -54,7 +54,7 @@ class PaymentView extends StatelessWidget {
           const SizedBox(height: 14),
           Row(children: [
             Expanded(child: Text('Account name', style: TextStyle(fontSize: 14, color: s.muted))),
-            Text(a.accountName ?? '[Owner name] · Ember', style: TextStyle(fontSize: 14, color: s.text)),
+            Text(a.accountName ?? '[Owner name] · Pickleball App', style: TextStyle(fontSize: 14, color: s.text)),
           ]),
           const SizedBox(height: 8),
           Row(children: [
@@ -202,7 +202,7 @@ class PaymentView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          const NoteLine('Tap a payment option to see Ember\'s QR code and account. Never share your PIN or OTP with anyone.',
+          const NoteLine('Tap a payment option to see Pickleball App\'s QR code and account. Never share your PIN or OTP with anyone.',
               icon: Icons.verified_user_outlined),
           const SizedBox(height: 16),
           EButton('Show ${flow.method.label} QR and account', kind: BtnKind.accentOutline, height: 48, fontSize: 15,

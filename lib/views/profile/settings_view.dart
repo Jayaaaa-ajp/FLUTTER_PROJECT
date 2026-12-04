@@ -57,7 +57,7 @@ class SettingsView extends StatelessWidget {
           child: Column(children: [
             toggle('Game reminders', 'A heads-up before your booking', u?.gameReminders ?? true,
                 (v) => auth.updateNotificationPrefs(gameReminders: v)),
-            toggle('Court updates', 'Closures, open play and news from Ember', u?.courtUpdates ?? true,
+            toggle('Court updates', 'Closures, open play and news from Pickleball App', u?.courtUpdates ?? true,
                 (v) => auth.updateNotificationPrefs(courtUpdates: v), last: true),
           ]),
         ),
@@ -80,7 +80,7 @@ class SettingsView extends StatelessWidget {
         ECard(
           padding: EdgeInsets.zero,
           child: Column(children: [
-            toggle('Keep me logged in', 'Off: you log in again each time you open Ember', auth.keepLoggedIn, auth.setKeepLoggedIn),
+            toggle('Keep me logged in', 'Off: you log in again each time you open Pickleball App', auth.keepLoggedIn, auth.setKeepLoggedIn),
             MenuRow(icon: Icons.lock_reset, label: 'Change password', onTap: () => _password(context)),
             MenuRow(icon: Icons.phone_android, label: 'Signed in on: This phone', last: true, onTap: () {}),
           ]),
@@ -100,7 +100,7 @@ class SettingsView extends StatelessWidget {
         const Caps('About'),
         ECard(
           builder: (s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Ember Pickleball', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: s.text)),
+            Text('Pickleball App', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: s.text)),
             const SizedBox(height: 4),
             Text('Version 1.0.0 · Sitio Kalubihan', style: TextStyle(fontSize: 13, color: s.muted)),
           ]),

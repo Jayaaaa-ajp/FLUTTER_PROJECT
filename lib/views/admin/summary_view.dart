@@ -116,7 +116,7 @@ class _SummaryViewState extends State<SummaryView> {
 
       String reportText() {
         final b = StringBuffer()
-          ..writeln('Ember Pickleball · Summary report')
+          ..writeln('Pickleball App · Summary report')
           ..writeln(label)
           ..writeln('${DateFormat('MMM d').format(d.from)} – ${DateFormat('MMM d, y').format(d.to)}')
           ..writeln()

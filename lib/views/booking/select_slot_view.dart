@@ -26,72 +26,6 @@ class SelectSlotView extends StatelessWidget {
     }
   }
 
-  Future<void> _warn(BuildContext context, Slot slot) async {
-    final flow = context.read<BookingFlowViewModel>();
-    final sug = flow.suggestionsFor(slot.hour);
-    int blocker = slot.hour;
-    while (blocker < slot.hour + flow.hours && flow.slots.any((s) => s.hour == blocker) &&
-        flow.day!.slotsFor(courtId: flow.court.id, hours: 1, pricing: flow.pricing).firstWhere((s) => s.hour == blocker).isOpen) {
-      blocker++;
-    }
-    final reason = slot.state == SlotState.tooLate || blocker >= flow.pricing.closeHour
-        ? 'the court closes at ${hourLabel(flow.pricing.closeHour)}'
-        : '${hourLabel(blocker)} is already taken';
-    await showEmberSheet<void>(context, (ctx) {
-      final s = ctx.ember;
-      final options = <(String, int, int)>[
-        if (sug.shorter != null) (timeRange(slot.hour, sug.shorter!), slot.hour, sug.shorter!),
-        for (final h in sug.nearby) (timeRange(h, flow.hours), h, flow.hours),
-      ];
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.warning_amber_rounded, color: s.accent),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('The next hour is already booked', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: s.text)),
-              const SizedBox(height: 6),
-              Text(
-                'You picked ${hourLabel(slot.hour)} for ${hoursLabel(flow.hours)} (${timeRange(slot.hour, flow.hours)}), '
-                'but $reason. Hours can\'t be split, so please pick a time where all hours are free.',
-                style: TextStyle(fontSize: 14, height: 1.45, color: s.muted),
-              ),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        if (options.isNotEmpty) const Caps('Try one of these', bottom: 8),
-        if (options.isEmpty)
-          Text('No other ${flow.hours}-hour slot is free on this day. Try the other court or another date.',
-              style: TextStyle(fontSize: 14, color: s.danger)),
-        for (final (label, h, len) in options)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: s.bg,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: s.border)),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  flow.selectStart(h, withHours: len);
-                  Navigator.of(ctx).pop();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  child: Row(children: [
-                    Expanded(child: Text('$label · ${hoursLabel(len)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: s.text))),
-                    Text(peso(flow.pricing.courtTotal(h, len)), style: TextStyle(fontSize: 13, color: s.accent)),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        const SizedBox(height: 4),
-        EButton('Pick another time myself', kind: BtnKind.outline, height: 44, fontSize: 14, onPressed: () => Navigator.of(ctx).pop()),
-      ]);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final flow = context.watch<BookingFlowViewModel>();
@@ -125,36 +59,31 @@ class SelectSlotView extends StatelessWidget {
               onPick: flow.selectDate,
             ),
             const SizedBox(height: 24),
-            const H2('How long?', size: 16),
-            const SizedBox(height: 12),
             Row(children: [
-              for (var h = 1; h <= p.maxHours; h++) ...[
-                Pill(hoursLabel(h), expand: true, radius: 12, height: 48, fontSize: 15, selected: flow.hours == h, onTap: () => flow.selectHours(h)),
-                if (h < p.maxHours) const SizedBox(width: 8),
-              ],
-            ]),
-            const SizedBox(height: 24),
-            Row(children: [
-              const Expanded(child: H2('Start time', size: 16)),
+              const Expanded(child: H2('Pick your hours', size: 16)),
               Text('Open ${hourLabel(p.openHour)} – ${hourLabel(p.closeHour)}', style: TextStyle(fontSize: 13, color: t.muted)),
             ]),
+            const SizedBox(height: 4),
+            Text('Tap a start time, then tap the next hours to play longer. Up to ${flow.maxHours} hours per booking.',
+                style: TextStyle(fontSize: 13, height: 1.4, color: t.muted)),
             const SizedBox(height: 12),
             if (flow.day == null)
               Padding(padding: const EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: t.accent)))
             else
               FlexGrid(columns: 3, children: [
-                for (final s in flow.slots)
+                for (final s in flow.hourSlots)
                   _SlotTile(
                     slot: s,
                     isStart: start == s.hour,
                     included: start != null && s.hour > start && s.hour < start + flow.hours,
-                    onTap: () => s.isOpen
-                        ? flow.selectStart(s.hour)
-                        : (s.state == SlotState.nextHourTaken || s.state == SlotState.tooLate)
-                            ? _warn(context, s)
-                            : null,
+                    onTap: () {
+                      final msg = flow.tapHour(s.hour);
+                      if (msg != null) toast(context, msg);
+                    },
                   ),
               ]),
+            const SizedBox(height: 16),
+            _TotalHoursCard(flow: flow),
             if (flow.lostPick != null && flow.day != null) ...[
               const SizedBox(height: 16),
               _LostPickCard(flow: flow),
@@ -168,8 +97,8 @@ class SelectSlotView extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Every hour you book is locked for you. Example: 3 PM for 2 hours locks 3–5 PM, so no one else can book 4 PM. '
-                    'A start time is only open if all its hours are free.',
+                    'Every hour you book is locked for you. Example: 3 PM + 4 PM locks 3–5 PM, so no one else can book 4 PM. '
+                    'Your hours must be next to each other.',
                     style: TextStyle(fontSize: 13, height: 1.45, color: s.muted),
                   ),
                 ),
@@ -184,7 +113,7 @@ class SelectSlotView extends StatelessWidget {
             final s = c.ember;
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
-                start == null ? 'Pick a start time' : '${flow.court.name} · ${shortDate(flow.date)} · ${timeRange(start, flow.hours)}',
+                start == null ? 'Pick your hours' : '${flow.court.name} · ${shortDate(flow.date)} · ${timeRange(start, flow.hours)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: s.muted),
@@ -255,6 +184,50 @@ class _SlotTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Shows how many hours are picked so far, out of the limit.
+class _TotalHoursCard extends StatelessWidget {
+  const _TotalHoursCard({required this.flow});
+  final BookingFlowViewModel flow;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = flow.startHour;
+    final picked = start == null ? 0 : flow.hours;
+    return ECard(
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      builder: (s) => Row(children: [
+        Icon(Icons.schedule, size: 22, color: s.accent),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Total hours', style: TextStyle(fontSize: 13, color: s.muted)),
+            const SizedBox(height: 2),
+            Text(
+              picked == 0 ? 'No hours picked yet' : '${hoursLabel(picked)} · ${timeRange(start!, picked)}',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: s.text),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('$picked / ${flow.maxHours}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: picked > 0 ? s.accent : s.muted)),
+          const SizedBox(height: 6),
+          Row(children: [
+            for (var i = 0; i < flow.maxHours; i++)
+              Container(
+                width: 14,
+                height: 6,
+                margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                decoration: BoxDecoration(color: i < picked ? s.accent : s.track, borderRadius: BorderRadius.circular(3)),
+              ),
+          ]),
+        ]),
+      ]),
     );
   }
 }

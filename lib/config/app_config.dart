@@ -26,6 +26,6 @@ class AppConfig {
   static const int authEmulatorPort = 9099;
   static const int dataConnectEmulatorPort = 9399;
 
-  static const String venue = 'Ember Pickleball · Lanang, Davao City';
+  static const String venue = 'Pickleball App · Lanang, Davao City';
   static const String frontDesk = '+63 82 [desk number]';
 }

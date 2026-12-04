@@ -22,7 +22,7 @@ class EmberApp extends StatelessWidget {
     final lock = context.read<AdminLockViewModel>();
     final dark = context.watch<ThemeViewModel>().dark;
     return MaterialApp(
-      title: 'Ember Pickleball',
+      title: 'Pickleball App',
       debugShowCheckedModeBanner: false,
       theme: EmberTokens.theme(dark: dark),
       // Any tap restarts the admin auto-lock timer (no-op in the player app).

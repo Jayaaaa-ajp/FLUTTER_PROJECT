@@ -276,7 +276,7 @@ class AdminRepository {
         reason: reason,
         title: 'Payment not approved',
         body: '${b.code} · ${b.courtName} · ${shortDate(b.date)} was not booked: $reason. '
-            'If you already sent money, use Report a problem so Ember can sort it out.',
+            'If you already sent money, use Report a problem so Pickleball App can sort it out.',
       )
       .execute());
 
@@ -320,7 +320,7 @@ class AdminRepository {
               userId: b.userId!,
               amount: b.amountPaid,
               reason: reason,
-              title: 'Booking cancelled by Ember',
+              title: 'Booking cancelled by Pickleball App',
               body: '${b.courtName} · ${shortDate(b.date)} · ${timeRange(b.startHour, b.hours)} '
                   '($reason). ${pesoExact(b.amountPaid)} is on its way back to your ${b.payMethodLabel}.',
             )

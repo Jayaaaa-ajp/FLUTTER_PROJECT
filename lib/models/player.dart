@@ -14,9 +14,9 @@ class PaymentAccounts {
 
 /// GCash · Maya · Bank transfer (design's payment options).
 enum PayMethod {
-  gcash('GCash', 'Scan Ember\'s GCash QR'),
-  maya('Maya', 'Scan Ember\'s Maya QR'),
-  bank('Bank transfer', 'InstaPay to Ember\'s bank account');
+  gcash('GCash', 'Scan Pickleball App\'s GCash QR'),
+  maya('Maya', 'Scan Pickleball App\'s Maya QR'),
+  bank('Bank transfer', 'InstaPay to Pickleball App\'s bank account');
 
   const PayMethod(this.label, this.hint);
   final String label;

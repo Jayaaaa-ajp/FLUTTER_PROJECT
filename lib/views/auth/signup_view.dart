@@ -132,7 +132,7 @@ class _SignUpViewState extends State<SignUpView> {
             CheckRow(
               value: _agree,
               onChanged: (v) => setState(() => _agree = v),
-              label: 'I agree to Ember\'s Terms of Use and Booking Policy.',
+              label: 'I agree to Pickleball App\'s Terms of Use and Booking Policy.',
             ),
             const SizedBox(height: 24),
             EButton('Create account', busy: busy, onPressed: _agree ? _submit : null),

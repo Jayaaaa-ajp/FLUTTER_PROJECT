@@ -53,7 +53,7 @@ class _ProcessingViewState extends State<ProcessingView> {
     final flow = context.watch<BookingFlowViewModel>();
     final t = context.ember;
     final full = flow.payFull;
-    final steps = ['Receipt uploaded', 'Payment sent to Ember', '${flow.draft?.court.name ?? 'Court'} reserved for you'];
+    final steps = ['Receipt uploaded', 'Payment sent to Pickleball App', '${flow.draft?.court.name ?? 'Court'} reserved for you'];
     return PopScope(
       canPop: false,
       child: EPage(
@@ -72,9 +72,9 @@ class _ProcessingViewState extends State<ProcessingView> {
             Text(
               _done
                   ? full
-                      ? "${pesoExact(flow.payNow)} sent. You're not booked yet: your time is reserved while Ember checks your receipt."
-                      : "${pesoExact(flow.payNow)} (50%) sent. You're not booked yet: your time is reserved while Ember checks your receipt."
-                  : "We're sending your ${pesoExact(flow.payNow)} receipt to Ember.",
+                      ? "${pesoExact(flow.payNow)} sent. You're not booked yet: your time is reserved while Pickleball App checks your receipt."
+                      : "${pesoExact(flow.payNow)} (50%) sent. You're not booked yet: your time is reserved while Pickleball App checks your receipt."
+                  : "We're sending your ${pesoExact(flow.payNow)} receipt to Pickleball App.",
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, height: 1.45, color: t.muted),
             ),
@@ -136,7 +136,7 @@ class BookingConfirmedView extends StatelessWidget {
             Center(child: Text('Waiting for approval', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: t.text))),
             const SizedBox(height: 6),
             Center(
-              child: Text("Your time is reserved. We'll notify you once Ember approves your payment. Signed in as $email",
+              child: Text("Your time is reserved. We'll notify you once Pickleball App approves your payment. Signed in as $email",
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: t.muted)),
             ),
             const SizedBox(height: 24),

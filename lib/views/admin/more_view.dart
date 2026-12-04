@@ -56,7 +56,7 @@ class MoreView extends StatelessWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(auth.user?.name ?? 'Ember owner', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: t.text)),
+              Text(auth.user?.name ?? 'Pickleball App owner', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: t.text)),
               const SizedBox(height: 2),
               Text('$masked · this phone', style: TextStyle(fontSize: 13, color: t.muted)),
             ]),

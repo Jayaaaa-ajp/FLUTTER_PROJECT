@@ -6,6 +6,7 @@ import '../../view_models/admin_view_model.dart';
 import '../../core/ember_tokens.dart';
 import '../../core/formatters.dart';
 import '../../models/admin.dart';
+import '../../models/hour_pick.dart';
 import '../widgets/ember_ui.dart';
 
 /// Walk-in booking + first-come-first-served waiting queue (today only).
@@ -19,12 +20,10 @@ class _WalkInViewState extends State<WalkInView> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   String? _courtId;
-  int _hours = 1;
-  int? _start;
-
-  /// Start time that didn't fit (tapped, or lost after changing length or
-  /// court); drives the "doesn't fit, try these" card.
-  int? _lost;
+  /// Picked hours: tap a start, then the next hours (up to 3).
+  HourPick _pick = HourPick.empty;
+  int? get _start => _pick.start;
+  int get _hours => _pick.hours;
   int _pay = 0;
   bool _busy = false;
   String _msg = '';
@@ -65,7 +64,7 @@ class _WalkInViewState extends State<WalkInView> {
         _msg = 'Saved. ${hourLabel(st)} – ${hourLabel(st + _hours)} on ${a.courtName(_courtId!)} is now locked.';
         _name.clear();
         _phone.clear();
-        _start = null;
+        _pick = HourPick.empty;
       } else {
         _msg = err;
       }
@@ -83,7 +82,7 @@ class _WalkInViewState extends State<WalkInView> {
       if (err == null) {
         _name.clear();
         _phone.clear();
-        _start = null;
+        _pick = HourPick.empty;
       }
     });
   }
@@ -104,65 +103,20 @@ class _WalkInViewState extends State<WalkInView> {
       return false;
     }
 
-    bool fits(int h) =>
-        day != null &&
-        _courtId != null &&
-        h + _hours <= p.closeHour &&
-        [for (var i = 0; i < _hours; i++) h + i].every((x) => day.isFree(_courtId!, x, now: now));
+    final maxHours = p.maxHours.clamp(1, 3);
+    // Only times the court is open, and only hours still ahead today.
+    final firstHour = now.hour + 1 > p.openHour ? now.hour + 1 : p.openHour;
+    final startHours = [for (var h = firstHour; h < p.closeHour; h++) h];
 
-    final startHours = [for (var h = now.hour + 1; h < p.closeHour; h++) h];
+    bool hourFreeOn(String courtId, int h) =>
+        day != null && h >= firstHour && h < p.closeHour && day.isFree(courtId, h, now: now) && !queued(courtId, h);
+    bool hourFree(int h) => _courtId != null && hourFreeOn(_courtId!, h);
 
-    bool fitsOn(String courtId, int h, int len) =>
-        day != null &&
-        h + len <= p.closeHour &&
-        [for (var i = 0; i < len; i++) h + i].every((x) => day.isFree(courtId, x, now: now) && !queued(courtId, x));
-
-    /// Why [h] can't start a booking of [_hours] on the chosen court.
-    String whyNot(int h) {
-      if (h + _hours > p.closeHour) return 'the courts close at ${hourLabel(p.closeHour)}';
-      for (var x = h; x < h + _hours; x++) {
-        if (!day!.isFree(_courtId!, x, now: now)) return '${hourLabel(x)} is already booked or closed';
-        if (queued(_courtId!, x)) return '${hourLabel(x)} is saved for someone in the queue';
-      }
-      return 'part of that time is taken';
-    }
-
-    /// One-tap fixes: shorter at the same hour, nearest starts on this court,
-    /// then the same time on another court.
-    List<(String, int, int)> optionsFor(int h) {
-      final out = <(String, int, int)>[];
-      for (var len = _hours - 1; len >= 1; len--) {
-        if (fitsOn(_courtId!, h, len)) {
-          out.add((_courtId!, h, len));
-          break;
-        }
-      }
-      final near = startHours.where((x) => x != h && fitsOn(_courtId!, x, _hours)).toList()
-        ..sort((x, y) => (x - h).abs().compareTo((y - h).abs()));
-      for (final x in near.take(3)) {
-        out.add((_courtId!, x, _hours));
-      }
-      for (final c in a.courts) {
-        if (c.id != _courtId && fitsOn(c.id, h, _hours)) out.add((c.id, h, _hours));
-      }
-      return out;
-    }
-
-    /// After changing court or length: keep the start if it still fits.
-    void keepOrLose() {
-      if (_start == null || _courtId == null) return;
-      if (!fitsOn(_courtId!, _start!, _hours)) {
-        _lost = _start;
-        _start = null;
-      }
-    }
-    final st = _start != null && fits(_start!) && ![for (var i = 0; i < _hours; i++) _start! + i].any((x) => queued(_courtId!, x))
-        ? _start
-        : null;
+    final st = _start != null && [for (var i = 0; i < _hours; i++) _start! + i].every(hourFree) ? _start : null;
     final cost = st == null ? 0 : p.courtTotal(st, _hours);
     final nameOk = _name.text.trim().length > 1;
     final canSave = nameOk && st != null && !_busy;
-    final noSlots = startHours.every((h) => !fits(h) || [for (var i = 0; i < _hours; i++) h + i].any((x) => queued(_courtId ?? '', x)));
+    final noSlots = !startHours.any(hourFree);
 
     return EPage(
       title: 'Walk-in booking',
@@ -192,28 +146,23 @@ class _WalkInViewState extends State<WalkInView> {
                       Pill(c.name, expand: true, radius: 12, height: 48, fontSize: 15, selected: _courtId == c.id,
                           onTap: () => setState(() {
                                 _courtId = c.id;
-                                _lost = null;
-                                keepOrLose();
+                                final s0 = _pick.start;
+                                if (s0 != null && ![for (var i = 0; i < _hours; i++) s0 + i].every((x) => hourFreeOn(c.id, x))) {
+                                  _pick = HourPick.empty;
+                                  _msg = 'Those hours are not free on ${c.name}. Pick again.';
+                                }
                               })),
                       if (c != a.courts.last) const SizedBox(width: 8),
                     ],
                   ]),
                   const SizedBox(height: 20),
-                  const H2('How long', size: 14),
-                  const SizedBox(height: 10),
                   Row(children: [
-                    for (var h = 1; h <= p.maxHours; h++) ...[
-                      Pill(hoursLabel(h), expand: true, radius: 12, height: 48, fontSize: 15, selected: _hours == h,
-                          onTap: () => setState(() {
-                                _hours = h;
-                                _lost = null;
-                                keepOrLose();
-                              })),
-                      if (h < p.maxHours) const SizedBox(width: 8),
-                    ],
+                    const Expanded(child: H2('Pick the hours', size: 14)),
+                    Text('Open ${hourLabel(p.openHour)} – ${hourLabel(p.closeHour)}', style: TextStyle(fontSize: 12, color: t.muted)),
                   ]),
-                  const SizedBox(height: 20),
-                  const H2('Start time', size: 14),
+                  const SizedBox(height: 4),
+                  Text('Tap a start time, then tap the next hours to play longer. Up to $maxHours hours.',
+                      style: TextStyle(fontSize: 13, height: 1.4, color: t.muted)),
                   const SizedBox(height: 10),
                   if (startHours.isEmpty)
                     Text('The courts close at ${hourLabel(p.closeHour)}. No more start times today.',
@@ -224,86 +173,40 @@ class _WalkInViewState extends State<WalkInView> {
                       children: [
                         for (final h in startHours)
                           Builder(builder: (_) {
-                            final isQueued = [for (var i = 0; i < _hours; i++) h + i].any((x) => queued(_courtId ?? '', x));
-                            final free = fits(h) && !isQueued;
-                            final cid = _courtId ?? '';
-                            final hourFree = _courtId != null && day.isFree(cid, h, now: now);
-                            final ownTaken = !hourFree || queued(cid, h);
-                            final sub = free
-                                ? '${peso(p.rateFor(h))}/hr'
-                                : ownTaken
-                                    ? (hourFree ? 'Queued' : 'Booked')
-                                    : h + _hours > p.closeHour
-                                        ? 'Closes'
-                                        : 'Next hr taken';
+                            final free = hourFree(h);
+                            final picked = st != null && _pick.contains(h);
+                            final sub = picked
+                                ? (h == st ? 'Start' : 'Included')
+                                : free
+                                    ? '${peso(p.rateFor(h))}/hr'
+                                    : (day.isFree(_courtId ?? '', h, now: now) ? 'Queued' : 'Booked');
                             return Pill(
                               hourLabel(h),
                               radius: 12,
                               height: 52,
                               fontSize: 14,
                               sub: sub,
-                              selected: st == h,
-                              // Partly-free starts stay tappable so the owner sees why and gets options.
-                              disabled: !free && ownTaken,
-                              onTap: () => setState(() {
-                                _msg = '';
-                                if (free) {
-                                  _start = h;
-                                  _lost = null;
-                                } else {
-                                  _start = null;
-                                  _lost = h;
-                                }
-                              }),
+                              selected: picked,
+                              disabled: !free && !picked,
+                              onTap: () {
+                                final r = _pick.tap(h, isFree: hourFree, maxHours: maxHours);
+                                setState(() {
+                                  _pick = r.pick;
+                                  _msg = r.error ?? '';
+                                });
+                              },
                             );
                           }),
                       ],
                     ),
-                  if (_lost != null && _courtId != null)
-                    Builder(builder: (_) {
-                      final lost = _lost!;
-                      final opts = optionsFor(lost);
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: ECard(
-                          radius: 14,
-                          color: (s) => s.accentSoft,
-                          borderColor: (s) => s.accentBorder,
-                          builder: (s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(
-                              "${hourLabel(lost)} doesn't fit ${hoursLabel(_hours)}: ${whyNot(lost)}. "
-                              "${opts.isEmpty ? 'No other time fits today. Try a shorter time or add them to the queue.' : 'Try one of these:'}",
-                              style: TextStyle(fontSize: 14, height: 1.45, color: s.text),
-                            ),
-                            if (opts.isNotEmpty) ...[
-                              const SizedBox(height: 10),
-                              Wrap(spacing: 8, runSpacing: 8, children: [
-                                for (final (c, h, len) in opts)
-                                  Pill(
-                                    '${a.courtName(c)} · ${hourLabel(h)} – ${hourLabel(h + len)}',
-                                    radius: 999,
-                                    height: 40,
-                                    fontSize: 13,
-                                    selected: false,
-                                    onTap: () => setState(() {
-                                      _courtId = c;
-                                      _hours = len;
-                                      _start = h;
-                                      _lost = null;
-                                    }),
-                                  ),
-                              ]),
-                            ],
-                          ]),
-                        ),
-                      );
-                    }),
                   if (noSlots && startHours.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('No free time left today for this court and length. Try the other court or a shorter time.',
+                      child: Text('No free time left today on this court. Try the other court or add them to the queue.',
                           style: TextStyle(fontSize: 13, color: t.danger)),
                     ),
+                  const SizedBox(height: 12),
+                  _TotalHours(start: st, hours: st == null ? 0 : _hours, maxHours: maxHours),
                   const SizedBox(height: 20),
                   const H2('Paid at the counter with', size: 14),
                   const SizedBox(height: 10),
@@ -322,7 +225,7 @@ class _WalkInViewState extends State<WalkInView> {
                       Row(children: [
                         Expanded(
                           child: Text(
-                            st == null ? 'Pick a start time' : '${a.courtName(_courtId!)} · ${hourLabel(st)} – ${hourLabel(st + _hours)}',
+                            st == null ? 'Pick the hours' : '${a.courtName(_courtId!)} · ${hourLabel(st)} – ${hourLabel(st + _hours)}',
                             style: TextStyle(fontSize: 15, color: t.muted),
                           ),
                         ),
@@ -392,6 +295,50 @@ class _WalkInViewState extends State<WalkInView> {
         EButton('Add to waiting queue',
             kind: BtnKind.accentOutline, icon: Icons.format_list_bulleted, height: 48, fontSize: 15,
             onPressed: nameOk && !_busy ? () => _enqueue(a) : null),
+      ]),
+    );
+  }
+}
+
+/// "Total hours: 2 hours · 6–8 AM" with a 2 / 3 meter.
+class _TotalHours extends StatelessWidget {
+  const _TotalHours({required this.start, required this.hours, required this.maxHours});
+  final int? start;
+  final int hours;
+  final int maxHours;
+
+  @override
+  Widget build(BuildContext context) {
+    return ECard(
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      builder: (s) => Row(children: [
+        Icon(Icons.schedule, size: 22, color: s.accent),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Total hours', style: TextStyle(fontSize: 13, color: s.muted)),
+            const SizedBox(height: 2),
+            Text(
+              hours == 0 ? 'No hours picked yet' : '${hoursLabel(hours)} · ${timeRange(start!, hours)}',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: s.text),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('$hours / $maxHours', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: hours > 0 ? s.accent : s.muted)),
+          const SizedBox(height: 6),
+          Row(children: [
+            for (var i = 0; i < maxHours; i++)
+              Container(
+                width: 14,
+                height: 6,
+                margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                decoration: BoxDecoration(color: i < hours ? s.accent : s.track, borderRadius: BorderRadius.circular(3)),
+              ),
+          ]),
+        ]),
       ]),
     );
   }

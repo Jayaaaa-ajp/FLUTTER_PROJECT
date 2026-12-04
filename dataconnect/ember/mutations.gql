@@ -35,6 +35,19 @@ mutation HoldBooking1(
     court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1] },
     booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
   })
+  # Our own unpaid hold on this court and day (e.g. we went back from
+  # step 2 and picked again): drop it so it can't block our new pick.
+  mine: booking_updateMany(
+    where: {
+      user: { id: { eq_expr: "auth.uid" } }, status: { eq: "holding" },
+      court: { id: { eq: $courtId } }, date: { eq: $date }
+    }
+    data: { status: "expired" }
+  )
+  mineHours: bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date },
+    booking: { status: { eq: "expired" }, user: { id: { eq_expr: "auth.uid" } } }
+  })
   query @redact {
     blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1] } })
       @check(expr: "this.size() == 0", message: "That time is closed by Ember. Pick another start time.") { id }
@@ -56,6 +69,19 @@ mutation HoldBooking2(
   bookingHour_deleteMany(where: {
     court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2] },
     booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  # Our own unpaid hold on this court and day (e.g. we went back from
+  # step 2 and picked again): drop it so it can't block our new pick.
+  mine: booking_updateMany(
+    where: {
+      user: { id: { eq_expr: "auth.uid" } }, status: { eq: "holding" },
+      court: { id: { eq: $courtId } }, date: { eq: $date }
+    }
+    data: { status: "expired" }
+  )
+  mineHours: bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date },
+    booking: { status: { eq: "expired" }, user: { id: { eq_expr: "auth.uid" } } }
   })
   query @redact {
     blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2] } })
@@ -79,6 +105,19 @@ mutation HoldBooking3(
   bookingHour_deleteMany(where: {
     court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2, $h3] },
     booking: { status: { eq: "holding" }, holdExpiresAt: { lt_expr: "request.time" } }
+  })
+  # Our own unpaid hold on this court and day (e.g. we went back from
+  # step 2 and picked again): drop it so it can't block our new pick.
+  mine: booking_updateMany(
+    where: {
+      user: { id: { eq_expr: "auth.uid" } }, status: { eq: "holding" },
+      court: { id: { eq: $courtId } }, date: { eq: $date }
+    }
+    data: { status: "expired" }
+  )
+  mineHours: bookingHour_deleteMany(where: {
+    court: { id: { eq: $courtId } }, date: { eq: $date },
+    booking: { status: { eq: "expired" }, user: { id: { eq_expr: "auth.uid" } } }
   })
   query @redact {
     blockedHours(where: { court: { id: { eq: $courtId } }, date: { eq: $date }, hour: { in: [$h1, $h2, $h3] } })

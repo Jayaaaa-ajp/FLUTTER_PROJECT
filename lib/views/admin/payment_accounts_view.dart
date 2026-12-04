@@ -56,7 +56,7 @@ class _PaymentAccountsViewState extends State<PaymentAccountsView> {
       body: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
         const InfoBanner('Players send their down payment here, then upload the receipt. Double-check every number.'),
         const SizedBox(height: 20),
-        EField(controller: _name, label: 'Account name', hint: 'Juan Dela Cruz · Ember'),
+        EField(controller: _name, label: 'Account name', hint: 'Juan Dela Cruz · Pickleball App'),
         const SizedBox(height: 16),
         EField(controller: _gcash, label: 'GCash number', hint: '0917 123 4567', keyboard: TextInputType.phone),
         const SizedBox(height: 16),

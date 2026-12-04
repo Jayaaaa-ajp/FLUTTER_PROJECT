@@ -50,7 +50,7 @@ async function production(email) {
     process.exit(1);
   }
   const uid = flag === '--prod' ? await production(email) : await emulator(email);
-  console.log(`${email} (${uid}) is now the Ember owner${flag === '--prod' ? '' : ' on the emulator'}.`);
+  console.log(`${email} (${uid}) is now the Pickleball App owner${flag === '--prod' ? '' : ' on the emulator'}.`);
   console.log('Log out and back in on the phone, then use "Owner? Admin login" or Profile → Open admin app.');
 })().catch((e) => {
   console.error(e.message || e);

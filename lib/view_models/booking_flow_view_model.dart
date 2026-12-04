@@ -6,6 +6,7 @@ import '../core/formatters.dart';
 import '../models/availability.dart';
 import '../models/booking_draft.dart';
 import '../models/court.dart';
+import '../models/hour_pick.dart';
 import '../models/player.dart';
 import '../models/pricing.dart';
 import '../data/repositories/ember_repository.dart';
@@ -53,7 +54,16 @@ class BookingFlowViewModel extends ChangeNotifier {
   bool busy = false;
   String? error;
 
+  /// Start times that fit the current length (used for suggestions).
   List<Slot> get slots => day == null ? const [] : day!.slotsFor(courtId: court.id, hours: hours, pricing: pricing);
+
+  /// One tile per hour of the day, each showing if that single hour is free.
+  List<Slot> get hourSlots => day == null ? const [] : day!.slotsFor(courtId: court.id, hours: 1, pricing: pricing);
+
+  /// Longest booking allowed in one go (house rule: 3 hours).
+  int get maxHours => pricing.maxHours.clamp(1, 3);
+
+  bool _hourFree(int h) => hourSlots.any((s) => s.hour == h && s.isOpen);
 
   int get selectedPrice => startHour == null ? 0 : pricing.courtTotal(startHour!, hours);
 
@@ -144,6 +154,19 @@ class BookingFlowViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tap an hour on the grid. The first tap picks a 1-hour booking; tapping
+  /// the hours right after (or before) adds them, up to [maxHours]. Tapping
+  /// the last picked hour removes it. Returns a message when the tap can't
+  /// be applied (e.g. over the limit), else null.
+  String? tapHour(int h) {
+    lostPick = null;
+    final r = HourPick(startHour, hours).tap(h, isFree: _hourFree, maxHours: maxHours);
+    startHour = r.pick.start;
+    hours = r.pick.hours;
+    notifyListeners();
+    return r.error;
+  }
+
   void selectStart(int h, {int? withHours}) {
     if (withHours != null) hours = withHours;
     lostPick = null;
@@ -157,6 +180,15 @@ class BookingFlowViewModel extends ChangeNotifier {
     busy = true;
     error = null;
     notifyListeners();
+    // Coming back from step 2 frees the old hold in the background; wait for
+    // it so the new hold doesn't collide with our own old one.
+    final pending = _releasing;
+    if (pending != null) await pending;
+    if (startHour == null) {
+      busy = false;
+      notifyListeners();
+      return false;
+    }
     final d = BookingDraft(court: court, date: date, startHour: startHour!, hours: hours, paddles: 0);
     try {
       await _repo.holdBooking(d, pricing);
@@ -236,19 +268,27 @@ class BookingFlowViewModel extends ChangeNotifier {
       });
 
   /// Player backed out or the timer ran out: free the hours for others.
-  Future<void> releaseHold({bool reload = true}) async {
+  Future<void> releaseHold({bool reload = true}) {
     final id = draft?.bookingId;
     _timer?.cancel();
-    if (id == null || paid) return;
+    if (id == null || paid) return _releasing ?? Future.value();
     draft = null;
     holdLeft = Duration.zero;
-    try {
-      await _repo.releaseHold(id);
-    } catch (_) {
-      // Expired holds are also cleaned up by the next booking on those hours.
-    }
-    if (reload) await loadDay();
+    final run = () async {
+      try {
+        await _repo.releaseHold(id);
+      } catch (_) {
+        // The next hold also clears this player's old holds on the server.
+      }
+      if (reload) await loadDay();
+    }();
+    _releasing = run;
+    return run.whenComplete(() {
+      if (identical(_releasing, run)) _releasing = null;
+    });
   }
+
+  Future<void>? _releasing;
 
   Future<bool> _busy(Future<void> Function() run) async {
     busy = true;

@@ -136,12 +136,16 @@ class HoldBooking2H2 {
 @immutable
 class HoldBooking2Data {
   final int bookingHour_deleteMany;
+  final int mine;
+  final int mineHours;
   final HoldBooking2BookingInsert booking_insert;
   final HoldBooking2H1 h1;
   final HoldBooking2H2 h2;
   HoldBooking2Data.fromJson(dynamic json):
   
   bookingHour_deleteMany = nativeFromJson<int>(json['bookingHour_deleteMany']),
+  mine = nativeFromJson<int>(json['mine']),
+  mineHours = nativeFromJson<int>(json['mineHours']),
   booking_insert = HoldBooking2BookingInsert.fromJson(json['booking_insert']),
   h1 = HoldBooking2H1.fromJson(json['h1']),
   h2 = HoldBooking2H2.fromJson(json['h2']);
@@ -156,18 +160,22 @@ class HoldBooking2Data {
 
     final HoldBooking2Data otherTyped = other as HoldBooking2Data;
     return bookingHour_deleteMany == otherTyped.bookingHour_deleteMany && 
+    mine == otherTyped.mine && 
+    mineHours == otherTyped.mineHours && 
     booking_insert == otherTyped.booking_insert && 
     h1 == otherTyped.h1 && 
     h2 == otherTyped.h2;
     
   }
   @override
-  int get hashCode => Object.hashAll([bookingHour_deleteMany.hashCode, booking_insert.hashCode, h1.hashCode, h2.hashCode]);
+  int get hashCode => Object.hashAll([bookingHour_deleteMany.hashCode, mine.hashCode, mineHours.hashCode, booking_insert.hashCode, h1.hashCode, h2.hashCode]);
   
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> json = {};
     json['bookingHour_deleteMany'] = nativeToJson<int>(bookingHour_deleteMany);
+    json['mine'] = nativeToJson<int>(mine);
+    json['mineHours'] = nativeToJson<int>(mineHours);
     json['booking_insert'] = booking_insert.toJson();
     json['h1'] = h1.toJson();
     json['h2'] = h2.toJson();
@@ -176,6 +184,8 @@ class HoldBooking2Data {
 
   HoldBooking2Data({
     required this.bookingHour_deleteMany,
+    required this.mine,
+    required this.mineHours,
     required this.booking_insert,
     required this.h1,
     required this.h2,

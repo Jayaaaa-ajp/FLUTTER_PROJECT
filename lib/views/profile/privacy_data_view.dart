@@ -35,7 +35,7 @@ class _PrivacyDataViewState extends State<PrivacyDataView> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Your data', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: s.text)),
         const SizedBox(height: 6),
-        Text('Everything Ember keeps about you. Copy it and paste it into a note or email to keep it.',
+        Text('Everything Pickleball App keeps about you. Copy it and paste it into a note or email to keep it.',
             style: TextStyle(fontSize: 14, height: 1.45, color: s.muted)),
         const SizedBox(height: 12),
         Container(
@@ -64,7 +64,7 @@ class _PrivacyDataViewState extends State<PrivacyDataView> {
       body: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 32), children: [
         ECard(
           builder: (s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('What Ember keeps', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: s.text)),
+            Text('What Pickleball App keeps', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: s.text)),
             const SizedBox(height: 10),
             for (final line in const [
               'Your name, email and mobile number',

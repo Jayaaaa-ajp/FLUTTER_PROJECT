@@ -75,7 +75,7 @@ class _DashboardViewState extends State<DashboardView> {
                   Text(DateFormat('EEE, MMM d').format(now), style: TextStyle(fontSize: 14, color: t.muted)),
                 ]),
                 const SizedBox(height: 6),
-                Text('Ember Pickleball', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: t.text)),
+                Text('Pickleball App', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: t.text)),
               ]),
             ),
             Semantics(

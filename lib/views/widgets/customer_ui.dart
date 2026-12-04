@@ -529,13 +529,13 @@ class PendingApprovalCard extends StatelessWidget {
           Icon(Icons.hourglass_top_rounded, color: s.accentStrong, size: big ? 28 : 22),
           const SizedBox(width: 10),
           Flexible(
-            child: Text("Waiting for Ember's approval",
+            child: Text("Waiting for Pickleball App's approval",
                 style: TextStyle(fontSize: big ? 18 : 16, fontWeight: FontWeight.w700, color: s.accentStrong)),
           ),
         ]),
         const SizedBox(height: 10),
         Text(
-          "Your time is reserved, so no one else can book it. Ember is checking your receipt. "
+          "Your time is reserved, so no one else can book it. Pickleball App is checking your receipt. "
           "Your QR pass appears here once it's approved, and you'll get a notification.",
           textAlign: big ? TextAlign.center : TextAlign.start,
           style: TextStyle(fontSize: 14, height: 1.45, color: s.text2),

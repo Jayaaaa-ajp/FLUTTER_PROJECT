@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/ember_tokens.dart';
 import '../admin/admin_pin_view.dart' show EmberMark;
 
-/// Splash: logo, EMBER · PICKLEBALL, loading bar.
+/// Splash: logo, PICKLEBALL · APP, loading bar. Fills the whole screen.
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
   @override
@@ -24,6 +24,8 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
     final t = context.ember;
     return Scaffold(
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: BoxDecoration(gradient: t.court),
         child: Stack(alignment: Alignment.center, children: [
           for (final (d, c) in [(320.0, t.disabled), (460.0, t.track)])
@@ -35,9 +37,15 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
           Column(mainAxisSize: MainAxisSize.min, children: [
             const EmberMark(size: 96),
             const SizedBox(height: 24),
-            Text('EMBER', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700, letterSpacing: 10, color: t.text)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('PICKLEBALL', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 6, color: t.text)),
+              ),
+            ),
             const SizedBox(height: 8),
-            Text('PICKLEBALL', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 4, color: t.accent)),
+            Text('APP', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 4, color: t.accent)),
           ]),
           Positioned(
             bottom: 96,

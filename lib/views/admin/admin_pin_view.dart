@@ -7,37 +7,21 @@ import '../../core/ember_tokens.dart';
 import '../../core/formatters.dart';
 import '../widgets/ember_ui.dart';
 
-/// Ember logo: clay square, gold ring, dots (from the design's SVG).
+/// App logo: the pickleball launcher icon in a rounded square.
 class EmberMark extends StatelessWidget {
   const EmberMark({super.key, this.size = 56});
   final double size;
   @override
   Widget build(BuildContext context) {
-    final t = context.ember;
-    return CustomPaint(size: Size.square(size), painter: _MarkPainter(t.primary, t.accent));
+    return Semantics(
+      label: 'Pickleball App logo',
+      image: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.25),
+        child: Image.asset('assets/icon/app_icon.png', width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+      ),
+    );
   }
-}
-
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.bg, this.fg);
-  final Color bg;
-  final Color fg;
-  @override
-  void paint(Canvas canvas, Size s) {
-    final k = s.width / 96;
-    canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(24 * k)), Paint()..color = bg);
-    canvas.drawCircle(Offset(48 * k, 48 * k), 26 * k,
-        Paint()
-          ..color = fg
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5 * k);
-    for (final o in const [Offset(48, 34), Offset(36, 44), Offset(60, 44), Offset(40, 58), Offset(56, 58), Offset(48, 48)]) {
-      canvas.drawCircle(o * k, 3.5 * k, Paint()..color = fg);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MarkPainter old) => old.bg != bg || old.fg != fg;
 }
 
 /// PIN dots + shake.

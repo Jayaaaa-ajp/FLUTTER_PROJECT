@@ -224,7 +224,7 @@ class _AdminBookingDetailViewState extends State<AdminBookingDetailView> {
                     PayState.cancelled => switch (b.status) {
                         'no_show' => 'Auto-cancelled: the player was 30 minutes late and did not check in.',
                         'rejected' => 'Payment rejected${b.cancelReason != null ? ': ${b.cancelReason}' : ''}. The hours were opened again.',
-                        'refunded' => 'Cancelled by Ember. ${peso(b.amountPaid)} refunded.',
+                        'refunded' => 'Cancelled by Pickleball App. ${peso(b.amountPaid)} refunded.',
                         _ => 'Booking cancelled${b.cancelReason != null ? ' · ${b.cancelReason}' : ''}.',
                       },
                   },
@@ -393,7 +393,7 @@ class _AdminBookingDetailViewState extends State<AdminBookingDetailView> {
             if (b.cancelledAt != null)
               _Activity(
                 switch (b.status) {
-                  'refunded' => 'Cancelled by Ember · full refund sent',
+                  'refunded' => 'Cancelled by Pickleball App · full refund sent',
                   'no_show' => 'Auto-cancelled · 30 minutes late',
                   'rejected' => 'Payment rejected',
                   _ => 'Cancelled',

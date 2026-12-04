@@ -65,7 +65,7 @@ class _LoginViewState extends State<LoginView> {
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.3, color: t.text)),
             const SizedBox(height: 8),
             Text(
-              admin ? 'Log in with the Ember owner account. You\'ll enter your admin PIN next.' : 'Log in to book Court 1 or Court 2.',
+              admin ? 'Log in with the Pickleball App owner account. You\'ll enter your admin PIN next.' : 'Log in to book Court 1 or Court 2.',
               style: TextStyle(fontSize: 15, height: 1.45, color: t.muted),
             ),
             const SizedBox(height: 32),
@@ -133,7 +133,7 @@ class _LoginViewState extends State<LoginView> {
                 child: TextButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignUpView())),
                   child: Text.rich(TextSpan(style: TextStyle(fontSize: 15, color: t.muted), children: [
-                    const TextSpan(text: 'New to Ember? '),
+                    const TextSpan(text: 'New to Pickleball App? '),
                     TextSpan(text: 'Create an account', style: TextStyle(fontWeight: FontWeight.w600, color: t.accent)),
                   ])),
                 ),

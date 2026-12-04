@@ -41,7 +41,7 @@ class _SendFeedbackViewState extends State<SendFeedbackView> {
       builder: (ctx) => ResultScreen(
         icon: Icons.favorite_outline,
         title: 'Thank you!',
-        message: 'Your feedback goes straight to the owner and helps make Ember better.',
+        message: 'Your feedback goes straight to the owner and helps make Pickleball App better.',
         primary: 'Done',
         onPrimary: () => Navigator.of(ctx).pop(),
       ),
@@ -55,7 +55,7 @@ class _SendFeedbackViewState extends State<SendFeedbackView> {
       title: 'Send feedback',
       body: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
         const SizedBox(height: 8),
-        Center(child: Text('How was your game at Ember?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: t.text))),
+        Center(child: Text('How was your game at Pickleball App?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: t.text))),
         const SizedBox(height: 16),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var i = 1; i <= 5; i++)

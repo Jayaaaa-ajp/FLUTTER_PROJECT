@@ -99,7 +99,7 @@ class AuthViewModel extends ChangeNotifier {
         if (isOwner) {
           adminMode = true;
         } else {
-          notice = 'This account is not the Ember owner. Opening the player app.';
+          notice = 'This account is not the Pickleball App owner. Opening the player app.';
         }
       }
       _set(me != null && me.hasAcceptedPrivacy ? AuthStage.ready : AuthStage.needsPrivacy);

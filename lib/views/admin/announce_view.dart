@@ -98,7 +98,7 @@ class _AnnounceViewState extends State<AnnounceView> {
           const SizedBox(height: 12),
           _Audience(
             title: 'All players',
-            sub: 'Everyone with the Ember app · also a banner on Home',
+            sub: 'Everyone with the Pickleball App app · also a banner on Home',
             selected: !_todayOnly,
             onTap: () => setState(() => _todayOnly = false),
           ),

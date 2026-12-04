@@ -70,7 +70,7 @@ class _OpenPlayViewState extends State<OpenPlayView> {
                       const SizedBox(height: 2),
                       Text(
                         j.status == 'cancelled'
-                            ? 'Cancelled by Ember · ${pesoExact(j.amount)} refund on the way'
+                            ? 'Cancelled by Pickleball App · ${pesoExact(j.amount)} refund on the way'
                             : '${j.courtName} · ${j.heads} ${j.heads == 1 ? 'player' : 'players'} · ${pesoExact(j.amount)} paid',
                         style: TextStyle(fontSize: 13, color: s.muted),
                       ),
@@ -207,7 +207,7 @@ class _JoinOpenPlayViewState extends State<JoinOpenPlayView> {
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: Text('Account name', style: TextStyle(fontSize: 14, color: s.muted))),
-              Text(a.accountName ?? '[Owner name] · Ember', style: TextStyle(fontSize: 14, color: s.text)),
+              Text(a.accountName ?? '[Owner name] · Pickleball App', style: TextStyle(fontSize: 14, color: s.text)),
             ]),
             const SizedBox(height: 8),
             Row(children: [

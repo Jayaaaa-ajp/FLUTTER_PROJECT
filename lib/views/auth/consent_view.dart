@@ -32,7 +32,7 @@ class _ConsentViewState extends State<ConsentView> {
           const SizedBox(height: 24),
           Text('Your privacy', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: t.text)),
           const SizedBox(height: 8),
-          Text('Ember follows the Data Privacy Act of 2012 (RA 10173). Here is exactly what we keep and why.',
+          Text('Pickleball App follows the Data Privacy Act of 2012 (RA 10173). Here is exactly what we keep and why.',
               style: TextStyle(fontSize: 15, height: 1.45, color: t.muted)),
           const SizedBox(height: 24),
           ECard(
@@ -73,7 +73,7 @@ class _ConsentViewState extends State<ConsentView> {
           ),
           if (_more)
             for (final line in const [
-              'Who sees it: only the Ember owner and front desk staff.',
+              'Who sees it: only the Pickleball App owner and front desk staff.',
               'How long: while your account is open. Receipts are kept as long as tax rules require.',
               'Your rights: to be informed, access, correct, object, delete and file a complaint with the National Privacy Commission.',
               'Contact: privacy@emberpickleball.ph',
@@ -88,7 +88,7 @@ class _ConsentViewState extends State<ConsentView> {
         CheckRow(
           value: _agree,
           onChanged: (v) => setState(() => _agree = v),
-          label: 'I have read the Privacy Notice and agree to Ember using my data for bookings.',
+          label: 'I have read the Privacy Notice and agree to Pickleball App using my data for bookings.',
         ),
         const SizedBox(height: 8),
         EButton('Agree and continue', busy: auth.busy, onPressed: _agree

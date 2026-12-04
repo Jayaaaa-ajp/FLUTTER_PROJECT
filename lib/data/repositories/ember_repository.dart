@@ -207,7 +207,7 @@ class EmberRepository {
           amountPaid: amount,
           image: receiptBase64,
           title: 'Payment sent · waiting for approval',
-          body: '₱$amount${full ? '' : ' (50%)'} via $label · ${d.code}. Your time is reserved while Ember checks your '
+          body: '₱$amount${full ? '' : ' (50%)'} via $label · ${d.code}. Your time is reserved while Pickleball App checks your '
               "receipt. You'll get your QR pass once it's approved.",
         )
         .execute());
@@ -430,7 +430,7 @@ class RepositoryFailure implements Exception {
     if (raw.toLowerCase().contains('unavailable') ||
         raw.toLowerCase().contains('socket') ||
         raw.toLowerCase().contains('network')) {
-      return RepositoryFailure('Can\'t reach Ember right now. Check your internet.');
+      return RepositoryFailure('Can\'t reach Pickleball App right now. Check your internet.');
     }
     return RepositoryFailure(match?.group(1)?.trim() ?? 'Something went wrong. Please try again.');
   }

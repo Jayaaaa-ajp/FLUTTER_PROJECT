@@ -171,6 +171,8 @@ class HoldBooking3H3 {
 @immutable
 class HoldBooking3Data {
   final int bookingHour_deleteMany;
+  final int mine;
+  final int mineHours;
   final HoldBooking3BookingInsert booking_insert;
   final HoldBooking3H1 h1;
   final HoldBooking3H2 h2;
@@ -178,6 +180,8 @@ class HoldBooking3Data {
   HoldBooking3Data.fromJson(dynamic json):
   
   bookingHour_deleteMany = nativeFromJson<int>(json['bookingHour_deleteMany']),
+  mine = nativeFromJson<int>(json['mine']),
+  mineHours = nativeFromJson<int>(json['mineHours']),
   booking_insert = HoldBooking3BookingInsert.fromJson(json['booking_insert']),
   h1 = HoldBooking3H1.fromJson(json['h1']),
   h2 = HoldBooking3H2.fromJson(json['h2']),
@@ -193,6 +197,8 @@ class HoldBooking3Data {
 
     final HoldBooking3Data otherTyped = other as HoldBooking3Data;
     return bookingHour_deleteMany == otherTyped.bookingHour_deleteMany && 
+    mine == otherTyped.mine && 
+    mineHours == otherTyped.mineHours && 
     booking_insert == otherTyped.booking_insert && 
     h1 == otherTyped.h1 && 
     h2 == otherTyped.h2 && 
@@ -200,12 +206,14 @@ class HoldBooking3Data {
     
   }
   @override
-  int get hashCode => Object.hashAll([bookingHour_deleteMany.hashCode, booking_insert.hashCode, h1.hashCode, h2.hashCode, h3.hashCode]);
+  int get hashCode => Object.hashAll([bookingHour_deleteMany.hashCode, mine.hashCode, mineHours.hashCode, booking_insert.hashCode, h1.hashCode, h2.hashCode, h3.hashCode]);
   
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> json = {};
     json['bookingHour_deleteMany'] = nativeToJson<int>(bookingHour_deleteMany);
+    json['mine'] = nativeToJson<int>(mine);
+    json['mineHours'] = nativeToJson<int>(mineHours);
     json['booking_insert'] = booking_insert.toJson();
     json['h1'] = h1.toJson();
     json['h2'] = h2.toJson();
@@ -215,6 +223,8 @@ class HoldBooking3Data {
 
   HoldBooking3Data({
     required this.bookingHour_deleteMany,
+    required this.mine,
+    required this.mineHours,
     required this.booking_insert,
     required this.h1,
     required this.h2,

@@ -49,7 +49,7 @@ class _DeleteAccountViewState extends State<DeleteAccountView> {
       body: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
         const Center(child: RoundIcon(Icons.delete_outline, danger: true, size: 72)),
         const SizedBox(height: 16),
-        Center(child: Text('Delete your Ember account?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: t.text))),
+        Center(child: Text('Delete your Pickleball App account?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: t.text))),
         const SizedBox(height: 16),
         ECard(
           builder: (s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

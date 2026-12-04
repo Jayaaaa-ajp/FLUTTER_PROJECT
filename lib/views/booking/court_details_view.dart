@@ -151,7 +151,7 @@ class _CourtDetailsViewState extends State<CourtDetailsView> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Ember Pickleball', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: s.text)),
+                    Text('Pickleball App', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: s.text)),
                     const SizedBox(height: 2),
                     Text('Sitio Kalubihan, [Barangay, City] · Open 6 AM–10 PM daily', style: TextStyle(fontSize: 13, color: s.muted)),
                   ]),

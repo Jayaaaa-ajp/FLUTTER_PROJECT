@@ -60,7 +60,7 @@ class ProfileView extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 12),
-        Text('$games ${games == 1 ? 'game' : 'games'} booked at Ember', style: TextStyle(fontSize: 13, color: t.muted)),
+        Text('$games ${games == 1 ? 'game' : 'games'} booked at Pickleball App', style: TextStyle(fontSize: 13, color: t.muted)),
         if (auth.isOwner) ...[
           const SizedBox(height: 20),
           ECard(
