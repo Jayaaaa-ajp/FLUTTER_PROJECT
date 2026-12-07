@@ -228,10 +228,9 @@ packages:
   firebase_data_connect:
     dependency: "direct main"
     description:
-      name: firebase_data_connect
-      sha256: "4e86dc2c0e8cb89e346eb99f740767dd15cf9c8c4fa67e5b8a869219ff17e274"
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/firebase_data_connect"
+      relative: true
+    source: path
     version: "0.4.1"
   flutter:
     dependency: "direct main"

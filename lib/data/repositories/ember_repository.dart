@@ -176,10 +176,21 @@ class EmberRepository {
         return;
       } catch (e) {
         lastError = e;
-        if (!e.toString().toLowerCase().contains('code')) break;
+        // ignore: avoid_print
+        print('EMBER holdBooking failed: $e');
+        final s = e.toString().toLowerCase();
+        // Only the random booking code clashing is worth one retry.
+        final codeClash = s.contains('booking_code') || (s.contains('code') && s.contains('unique') && !s.contains('hour'));
+        if (!codeClash) break;
       }
     }
-    throw SlotTakenFailure(lastError);
+    final s = lastError.toString().toLowerCase();
+    // An hour really was taken: the (court, date, hour) unique key refused it.
+    if (s.contains('booking_hour') || s.contains('duplicate key') || s.contains('unique constraint')) {
+      throw SlotTakenFailure(lastError);
+    }
+    // Anything else (closed hour, sign-in, network…): show the real reason.
+    throw RepositoryFailure.from(lastError!);
   }
 
   Future<void> updateHold(BookingDraft d, Pricing p) => _guard(() => _db

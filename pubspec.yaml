@@ -101,3 +101,8 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Patched copy: lenient number decoding for production replies (see third_party/README.md).
+dependency_overrides:
+  firebase_data_connect:
+    path: third_party/firebase_data_connect
