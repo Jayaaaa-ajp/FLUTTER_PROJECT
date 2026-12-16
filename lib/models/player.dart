@@ -15,8 +15,8 @@ class PaymentAccounts {
 /// GCash · Bank transfer (InstaPay). Each has the owner's real QR code.
 /// (Old bookings paid with Maya still show "Maya" in their labels.)
 enum PayMethod {
-  gcash('GCash', 'Scan our GCash QR', 'assets/payment/gcash_qr.webp'),
-  bank('Bank transfer', 'InstaPay QR · any bank or e-wallet', 'assets/payment/bank_qr.webp');
+  gcash('GCash', 'Scan our GCash QR', 'assets/payment/gcash_qr.png'),
+  bank('Bank transfer', 'InstaPay QR · any bank or e-wallet', 'assets/payment/bank_qr.png');
 
   const PayMethod(this.label, this.hint, this.qrAsset);
   final String label;

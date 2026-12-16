@@ -70,8 +70,8 @@ flutter:
 
   assets:
     - assets/icon/app_icon.png
-    - assets/payment/gcash_qr.webp
-    - assets/payment/bank_qr.webp
+    - assets/payment/gcash_qr.png
+    - assets/payment/bank_qr.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
