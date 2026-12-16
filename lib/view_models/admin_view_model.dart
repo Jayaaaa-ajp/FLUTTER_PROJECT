@@ -18,7 +18,7 @@ class AdminViewModel extends ChangeNotifier {
   final AdminRepository _admin;
   final EmberRepository _repo;
 
-  /// Where players pay (GCash, Maya, bank), as last loaded.
+  /// Where players pay (GCash, bank), as last loaded.
   PaymentAccounts get paymentAccounts => _repo.accounts;
 
   AdminTab tab = AdminTab.dashboard;

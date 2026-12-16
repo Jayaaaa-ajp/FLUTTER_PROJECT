@@ -20,7 +20,9 @@ class SelectSlotView extends StatelessWidget {
     if (!context.mounted) return;
     if (ok) {
       await pushFlowStep(context, const ReviewView());
-      if (!flow.paid) await flow.releaseHold();
+      // Keep the hold when the player comes back to step 1: pressing
+      // Continue again reuses it (see holdSlot). It is released when they
+      // pick a different time or leave the booking flow.
     } else {
       toast(context, flow.error);
     }

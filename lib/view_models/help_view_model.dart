@@ -9,7 +9,7 @@ class HelpViewModel extends ChangeNotifier {
   HelpViewModel(this._repo);
   final EmberRepository _repo;
 
-  /// Ember's GCash/Maya/bank details for paying an open play fee.
+  /// Ember's GCash/bank details for paying an open play fee.
   PaymentAccounts get accounts => _repo.accounts;
 
   List<MyReport> reports = const [];

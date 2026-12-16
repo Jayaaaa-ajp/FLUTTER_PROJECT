@@ -209,7 +209,7 @@ class EmberRepository {
   Future<void> submitPayment(BookingDraft d, Pricing p,
       {required String method, required bool full, required String receiptBase64}) async {
     final amount = full ? d.total(p) : p.downPayment(d.total(p));
-    final label = switch (method) { 'gcash' => 'GCash', 'maya' => 'Maya', _ => 'bank transfer' };
+    final label = switch (method) { 'gcash' => 'GCash', _ => 'bank transfer' };
     await _guard(() => _db
         .submitPayment(
           id: d.bookingId!,

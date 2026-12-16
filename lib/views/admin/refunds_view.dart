@@ -76,7 +76,7 @@ class RefundsView extends StatelessWidget {
               ),
             const SizedBox(height: 16),
             Text(
-              'Approved refunds go back to the same GCash, Maya or bank account. The customer is notified right away.',
+              'Approved refunds go back to the same GCash or bank account. The customer is notified right away.',
               style: TextStyle(fontSize: 13, height: 1.45, color: t.muted2),
             ),
           ],

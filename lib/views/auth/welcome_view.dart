@@ -25,7 +25,7 @@ class _WelcomeViewState extends State<WelcomeView> {
     (
       Icons.credit_card,
       'Pay first, play for sure.',
-      'Pay 50% with GCash, Maya or bank transfer and upload your receipt. Then the slot is yours.',
+      'Pay 50% with GCash or bank transfer and upload your receipt. Then the slot is yours.',
     ),
     (Icons.notifications_none, 'Never miss your game.', 'Get a reminder before you play and show your booking QR at the front desk.'),
   ];

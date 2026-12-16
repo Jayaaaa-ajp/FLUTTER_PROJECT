@@ -17,14 +17,13 @@ class _PaymentAccountsViewState extends State<PaymentAccountsView> {
   late final PaymentAccounts _a = context.read<AdminViewModel>().paymentAccounts;
   late final _name = TextEditingController(text: _a.accountName ?? '');
   late final _gcash = TextEditingController(text: _a.gcashNumber ?? '');
-  late final _maya = TextEditingController(text: _a.mayaNumber ?? '');
   late final _bank = TextEditingController(text: _a.bankName ?? '');
   late final _acct = TextEditingController(text: _a.bankAccount ?? '');
   bool _busy = false;
 
   @override
   void dispose() {
-    for (final c in [_name, _gcash, _maya, _bank, _acct]) {
+    for (final c in [_name, _gcash, _bank, _acct]) {
       c.dispose();
     }
     super.dispose();
@@ -37,7 +36,6 @@ class _PaymentAccountsViewState extends State<PaymentAccountsView> {
     final err = await context.read<AdminViewModel>().savePaymentAccounts(PaymentAccounts(
           accountName: _v(_name),
           gcashNumber: _v(_gcash),
-          mayaNumber: _v(_maya),
           bankName: _v(_bank),
           bankAccount: _v(_acct),
         ));
@@ -59,8 +57,6 @@ class _PaymentAccountsViewState extends State<PaymentAccountsView> {
         EField(controller: _name, label: 'Account name', hint: 'Juan Dela Cruz · Pickleball App'),
         const SizedBox(height: 16),
         EField(controller: _gcash, label: 'GCash number', hint: '0917 123 4567', keyboard: TextInputType.phone),
-        const SizedBox(height: 16),
-        EField(controller: _maya, label: 'Maya number', hint: '0917 123 4567', keyboard: TextInputType.phone),
         const SizedBox(height: 16),
         EField(controller: _bank, label: 'Bank name', hint: 'BDO'),
         const SizedBox(height: 16),

@@ -27,7 +27,7 @@ class _PricesViewState extends State<PricesView> {
     ('BR-02', 'A booking is 1 to 3 hours. Every booked hour is locked to that player.'),
     ('BR-03', 'A start time is open only if all hours in the booking are free.'),
     ('BR-04', 'Hourly price follows 4 time frames: 6–9 AM, 10 AM–1 PM, 2–5 PM, 6 PM onwards.'),
-    ('BR-05', 'To book, pay 50% down or pay in full by GCash, Maya or bank transfer, and upload the receipt.'),
+    ('BR-05', 'To book, pay 50% down or pay in full by GCash or bank transfer, and upload the receipt.'),
     ('BR-06', 'The slot is held 10 minutes while paying. Unpaid holds are released.'),
     ('BR-07', 'The owner checks the receipt. The other 50% is paid before the game.'),
     ('BR-08', 'Free cancel or one reschedule up to 24 hours before. No refund after that.'),
@@ -135,7 +135,7 @@ class _PricesViewState extends State<PricesView> {
             padding: EdgeInsets.zero,
             child: MenuRow(
               icon: Icons.account_balance_wallet_outlined,
-              label: 'GCash, Maya and bank accounts',
+              label: 'GCash and bank accounts',
               last: true,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaymentAccountsView())),
             ),
@@ -150,7 +150,7 @@ class _PricesViewState extends State<PricesView> {
                 ('Slot held while paying', '${p.holdMinutes} minutes'),
                 ('Free cancel or reschedule', '24 hrs before'),
                 ('Down payment to book', '${p.downPaymentPercent}% or full + receipt'),
-                ('Payment', 'GCash, Maya, bank'),
+                ('Payment', 'GCash, bank transfer'),
               ])
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),

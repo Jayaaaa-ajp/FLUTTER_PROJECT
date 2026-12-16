@@ -28,7 +28,7 @@ class _WalkInViewState extends State<WalkInView> {
   bool _busy = false;
   String _msg = '';
 
-  static const _payNames = ['Cash', 'GCash', 'Maya'];
+  static const _payNames = ['Cash', 'GCash', 'Bank'];
 
   @override
   void initState() {

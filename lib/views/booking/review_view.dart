@@ -132,7 +132,7 @@ class _ReviewViewState extends State<ReviewView> {
           const SizedBox(height: 16),
           const NoteLine(
             'Pay 50% now to lock the court and upload your receipt. Pay the rest before your game. Free cancel or one '
-            'reschedule up to 24 hours before. Refunds go back to the same GCash, Maya or bank account within 5–7 banking '
+            'reschedule up to 24 hours before. Refunds go back to the same GCash or bank account within 5–7 banking '
             'days. No refund within 24 hours.',
           ),
         ],

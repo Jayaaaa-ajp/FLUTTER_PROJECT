@@ -177,6 +177,14 @@ class BookingFlowViewModel extends ChangeNotifier {
   /// Step 1 → 2. Locks every hour on the server for 10 minutes.
   Future<bool> holdSlot() async {
     if (startHour == null) return false;
+    // Came back from step 2 and chose the same time: reuse the hold.
+    final cur = draft;
+    if (cur != null && !holdExpired && cur.court.id == court.id && cur.date == date &&
+        cur.startHour == startHour && cur.hours == hours) {
+      return true;
+    }
+    // Picked a different time: free the old hold first.
+    if (cur != null && !paid) await releaseHold(reload: false);
     busy = true;
     error = null;
     notifyListeners();

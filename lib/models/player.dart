@@ -12,25 +12,26 @@ class PaymentAccounts {
   static const empty = PaymentAccounts();
 }
 
-/// GCash · Maya · Bank transfer (design's payment options).
+/// GCash · Bank transfer (InstaPay). Each has the owner's real QR code.
+/// (Old bookings paid with Maya still show "Maya" in their labels.)
 enum PayMethod {
-  gcash('GCash', 'Scan Pickleball App\'s GCash QR'),
-  maya('Maya', 'Scan Pickleball App\'s Maya QR'),
-  bank('Bank transfer', 'InstaPay to Pickleball App\'s bank account');
+  gcash('GCash', 'Scan our GCash QR', 'assets/payment/gcash_qr.webp'),
+  bank('Bank transfer', 'InstaPay QR · any bank or e-wallet', 'assets/payment/bank_qr.webp');
 
-  const PayMethod(this.label, this.hint);
+  const PayMethod(this.label, this.hint, this.qrAsset);
   final String label;
   final String hint;
 
+  /// The owner's QR code image, bundled with the app.
+  final String qrAsset;
+
   String number(PaymentAccounts a) => switch (this) {
         PayMethod.gcash => a.gcashNumber ?? '[GCash number]',
-        PayMethod.maya => a.mayaNumber ?? '[Maya number]',
         PayMethod.bank => a.bankAccount ?? '[Account number]',
       };
 
   String numberLabel(PaymentAccounts a) => switch (this) {
         PayMethod.gcash => 'GCash number',
-        PayMethod.maya => 'Maya number',
         PayMethod.bank => '${a.bankName ?? '[Bank name]'} acct no.',
       };
 }
